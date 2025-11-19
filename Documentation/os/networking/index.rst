@@ -81,6 +81,7 @@ Network Support
   delay_act_and_tcp_perf.rst
   tcp_state_machine.rst
   console.rst
+  syslog.rst
 
 .. toctree::
    :maxdepth: 1
