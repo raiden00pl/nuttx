@@ -82,6 +82,7 @@ Network Support
   tcp_state_machine.rst
   console.rst
   syslog.rst
+  gdbstub.rst
 
 .. toctree::
    :maxdepth: 1

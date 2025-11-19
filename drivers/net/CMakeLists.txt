@@ -36,6 +36,10 @@ if(CONFIG_NET)
     list(APPEND SRCS mdio.c)
   endif()
 
+  if(CONFIG_GDBSTUB_NETDEV)
+    list(APPEND SRCS netdev_gdbstub.c)
+  endif()
+
   if(CONFIG_NET_LOOPBACK)
     list(APPEND SRCS loopback.c)
   endif()
