@@ -801,7 +801,7 @@ void stm32_mbox_bleinit(struct stm32_shci_ble_init_cfg_s *params)
   /* Prepare command data */
 
   cmd->opcode = STM32_SHCI_BLE_INIT;
-  cmd->param_len = sizeof(*cmd);
+  cmd->param_len = sizeof(*params);
   memcpy(cmd + 1, params, sizeof(*params));
 
   /* Send BLE init command to CPU2 */
