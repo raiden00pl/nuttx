@@ -1151,7 +1151,7 @@ config STM32_QSPI
 	bool "QSPI (QUADSPI)"
 	depends on STM32_HAVE_QSPI || STM32_COMMON_F7_H7
 	---help---
-		The STM32L4 QSPI block is intended to support one serial NOR flash device
+		The STM32 QSPI block is intended to support one serial NOR flash device.
 
 config STM32_XSPI
 	bool
