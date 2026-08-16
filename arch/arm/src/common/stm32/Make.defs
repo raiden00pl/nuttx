@@ -239,6 +239,10 @@ ifeq ($(CONFIG_STM32_1WIREDRIVER),y)
 CHIP_CSRCS += stm32_1wire_m3m4_v1.c
 endif
 
+ifeq ($(CONFIG_STM32_QSPI)$(CONFIG_STM32_HAVE_IP_QSPI_V1),yy)
+CHIP_CSRCS += stm32_qspi_m3m4_v1.c
+endif
+
 ifeq ($(CONFIG_STM32_COMMON_LEGACY),y)
 
 CHIP_CSRCS += stm32_allocateheap_m3m4_v1.c

@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/stm32l4/stm32l4_qspi.c
+ * arch/arm/src/common/stm32/stm32_qspi_m3m4_v1.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -49,12 +49,9 @@
 
 #include "arm_internal.h"
 
-#include "stm32l4_gpio.h"
-#include "stm32l4_dma.h"
-#include "stm32l4_qspi.h"
-#include "stm32l4_rcc.h"
-#include "hardware/stm32l4_qspi.h"
-#include "hardware/stm32l4_pinmap.h"
+#include "stm32_qspi.h"
+#include "stm32_qspi_chip.h"
+#include "hardware/stm32_qspi.h"
 
 #ifdef CONFIG_STM32_QSPI
 
@@ -138,7 +135,9 @@
  * a value between 1 and 255
  */
 
-#define STL32L4_QSPI_CLOCK    BOARD_AHB_FREQUENCY  /* Frequency of the QSPI clock */
+#ifndef STM32_QSPI_CLOCK
+#  define STM32_QSPI_CLOCK BOARD_AHB_FREQUENCY
+#endif
 
 /****************************************************************************
  * Private Types
@@ -146,7 +145,7 @@
 
 /* The state of the QSPI controller.
  *
- * NOTE: the STM32L4 supports only a single QSPI peripheral.  Logic here is
+ * NOTE: the supported STM32s have only a single QSPI peripheral.  Logic is
  * designed to support multiple QSPI peripherals.
  */
 
@@ -333,7 +332,7 @@ static struct stm32_qspidev_s g_qspi0dev =
   {
     .ops             = &g_qspi0ops,
   },
-  .base              = STM32_QSPI_BASE,
+  .base              = STM32_QSPI_REGBASE,
   .lock              = NXMUTEX_INITIALIZER,
 #ifdef CONFIG_STM32_QSPI_INTERRUPTS
   .handler           = qspi0_interrupt,
@@ -1766,8 +1765,8 @@ static uint32_t qspi_setfrequency(struct qspi_dev_s *dev, uint32_t frequency)
   /* Configure QSPI to a frequency as close as possible to the requested
    * frequency.
    *
-   *   QSCK frequency = STL32L4_QSPI_CLOCK / prescaler, or
-   *     prescaler = STL32L4_QSPI_CLOCK / frequency
+   *   QSCK frequency = STM32_QSPI_CLOCK / prescaler, or
+   *     prescaler = STM32_QSPI_CLOCK / frequency
    *
    * Where prescaler can have the range 1 to 256 and the
    * STM32_QUADSPI_CR_OFFSET register field holds prescaler - 1.
@@ -1775,7 +1774,7 @@ static uint32_t qspi_setfrequency(struct qspi_dev_s *dev, uint32_t frequency)
    * 'frequency' is treated as a not-to-exceed value.
    */
 
-  prescaler = (frequency + STL32L4_QSPI_CLOCK - 1) / frequency;
+  prescaler = (frequency + STM32_QSPI_CLOCK - 1) / frequency;
 
   /* Make sure that the divider is within range */
 
@@ -1797,7 +1796,7 @@ static uint32_t qspi_setfrequency(struct qspi_dev_s *dev, uint32_t frequency)
 
   /* Calculate the new actual frequency */
 
-  actual = STL32L4_QSPI_CLOCK / prescaler;
+  actual = STM32_QSPI_CLOCK / prescaler;
   spiinfo("prescaler=%" PRId32 " actual=%" PRId32 "\n", prescaler, actual);
 
   /* Save the frequency setting */
@@ -1814,7 +1813,7 @@ static uint32_t qspi_setfrequency(struct qspi_dev_s *dev, uint32_t frequency)
  *
  * Description:
  *   Set the QSPI mode. Optional.  See enum qspi_mode_e for mode definitions.
- *   NOTE:  the STM32L4 QSPI supports only modes 0 and 3.
+ *   NOTE: The STM32 QSPI supports only modes 0 and 3.
  *
  * Input Parameters:
  *   dev -  Device-specific state data
@@ -1889,7 +1888,7 @@ static void qspi_setmode(struct qspi_dev_s *dev, enum qspi_mode_e mode)
  *
  * Description:
  *   Set the number if bits per word.
- *   NOTE:  the STM32L4 QSPI only supports 8 bits, so this does nothing.
+ *   NOTE: The STM32 QSPI only supports 8 bits, so this does nothing.
  *
  * Input Parameters:
  *   dev -  Device-specific state data
@@ -1902,7 +1901,7 @@ static void qspi_setmode(struct qspi_dev_s *dev, enum qspi_mode_e mode)
 
 static void qspi_setbits(struct qspi_dev_s *dev, int nbits)
 {
-  /* Not meaningful for the STM32L4x6 */
+  /* Not meaningful for the STM32 QSPI */
 
   if (8 != nbits)
     {
@@ -2389,7 +2388,9 @@ static int qspi_hw_initialize(struct stm32_qspidev_s *priv)
   regval  = qspi_getreg(priv, STM32_QUADSPI_CR_OFFSET);
   regval &= ~(QSPI_CR_PRESCALER_MASK | QSPI_CR_SSHIFT);
   regval |= (0x01 << QSPI_CR_PRESCALER_SHIFT);
-  regval |= (0x00);
+#ifdef STM32_QSPI_SAMPLE_SHIFT
+  regval |= QSPI_CR_SSHIFT;
+#endif
   qspi_putreg(priv, regval, STM32_QUADSPI_CR_OFFSET);
 
   /* Configure QSPI Flash Size, CS High Time and Clock Mode */
@@ -2453,7 +2454,7 @@ struct qspi_dev_s *stm32_qspi_initialize(int intf)
   uint32_t regval;
   int ret;
 
-  /* The STM32L4 has only a single QSPI port */
+  /* The supported STM32s have only a single QSPI port */
 
   spiinfo("intf: %d\n", intf);
   DEBUGASSERT(intf == 0);

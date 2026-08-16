@@ -41,7 +41,7 @@
 #include <nuttx/board.h>
 #include <arch/board/board.h>
 
-#include "stm32l4_qspi.h"
+#include "stm32_qspi.h"
 #include "b-l475e-iot01a.h"
 
 /****************************************************************************

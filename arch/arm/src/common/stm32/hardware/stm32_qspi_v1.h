@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/stm32l4/hardware/stm32l4_qspi.h
+ * arch/arm/src/common/stm32/hardware/stm32_qspi_v1.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,17 +20,14 @@
  *
  ****************************************************************************/
 
-#ifndef __ARCH_ARM_SRC_STM32L4_HARDWARE_STM32L4_QSPI_H
-#define __ARCH_ARM_SRC_STM32L4_HARDWARE_STM32L4_QSPI_H
+#ifndef __ARCH_ARM_SRC_COMMON_STM32_HARDWARE_STM32_QSPI_V1_H
+#define __ARCH_ARM_SRC_COMMON_STM32_HARDWARE_STM32_QSPI_V1_H
 
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
 #include <nuttx/config.h>
-#include <arch/stm32l4/chip.h>
-
-#include "hardware/stm32l4_memorymap.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -59,19 +56,19 @@
 
 /* QSPI register addresses **************************************************/
 
-#define STM32_QUADSPI_CR       (STM32_QSPI_BASE+STM32_QUADSPI_CR_OFFSET)    /* Control Register */
-#define STM32_QUADSPI_DCR      (STM32_QSPI_BASE+STM32_QUADSPI_DCR_OFFSET)   /* Device Configuration Register */
-#define STM32_QUADSPI_SR       (STM32_QSPI_BASE+STM32_QUADSPI_SR_OFFSET)    /* Status Register */
-#define STM32_QUADSPI_FCR      (STM32_QSPI_BASE+STM32_QUADSPI_FCR_OFFSET)   /* Flag Clear Register */
-#define STM32_QUADSPI_DLR      (STM32_QSPI_BASE+STM32_QUADSPI_DLR_OFFSET)   /* Data Length Register */
-#define STM32_QUADSPI_CCR      (STM32_QSPI_BASE+STM32_QUADSPI_CCR_OFFSET)   /* Communication Configuration Register */
-#define STM32_QUADSPI_AR       (STM32_QSPI_BASE+STM32_QUADSPI_AR_OFFSET)    /* Address Register */
-#define STM32_QUADSPI_ABR      (STM32_QSPI_BASE+STM32_QUADSPI_ABR_OFFSET)   /* Alternate Bytes Register */
-#define STM32_QUADSPI_DR       (STM32_QSPI_BASE+STM32_QUADSPI_DR_OFFSET)    /* Data Register */
-#define STM32_QUADSPI_PSMKR    (STM32_QSPI_BASE+STM32_QUADSPI_PSMKR_OFFSET) /* Polling Status mask Register */
-#define STM32_QUADSPI_PSMAR    (STM32_QSPI_BASE+STM32_QUADSPI_PSMAR_OFFSET) /* Polling Status match Register */
-#define STM32_QUADSPI_PIR      (STM32_QSPI_BASE+STM32_QUADSPI_PIR_OFFSET)   /* Polling Interval Register */
-#define STM32_QUADSPI_LPTR     (STM32_QSPI_BASE+STM32_QUADSPI_LPTR_OFFSET)  /* Low-Power Timeout Register */
+#define STM32_QUADSPI_CR       (STM32_QSPI_REGBASE+STM32_QUADSPI_CR_OFFSET)    /* Control Register */
+#define STM32_QUADSPI_DCR      (STM32_QSPI_REGBASE+STM32_QUADSPI_DCR_OFFSET)   /* Device Configuration Register */
+#define STM32_QUADSPI_SR       (STM32_QSPI_REGBASE+STM32_QUADSPI_SR_OFFSET)    /* Status Register */
+#define STM32_QUADSPI_FCR      (STM32_QSPI_REGBASE+STM32_QUADSPI_FCR_OFFSET)   /* Flag Clear Register */
+#define STM32_QUADSPI_DLR      (STM32_QSPI_REGBASE+STM32_QUADSPI_DLR_OFFSET)   /* Data Length Register */
+#define STM32_QUADSPI_CCR      (STM32_QSPI_REGBASE+STM32_QUADSPI_CCR_OFFSET)   /* Communication Configuration Register */
+#define STM32_QUADSPI_AR       (STM32_QSPI_REGBASE+STM32_QUADSPI_AR_OFFSET)    /* Address Register */
+#define STM32_QUADSPI_ABR      (STM32_QSPI_REGBASE+STM32_QUADSPI_ABR_OFFSET)   /* Alternate Bytes Register */
+#define STM32_QUADSPI_DR       (STM32_QSPI_REGBASE+STM32_QUADSPI_DR_OFFSET)    /* Data Register */
+#define STM32_QUADSPI_PSMKR    (STM32_QSPI_REGBASE+STM32_QUADSPI_PSMKR_OFFSET) /* Polling Status mask Register */
+#define STM32_QUADSPI_PSMAR    (STM32_QSPI_REGBASE+STM32_QUADSPI_PSMAR_OFFSET) /* Polling Status match Register */
+#define STM32_QUADSPI_PIR      (STM32_QSPI_REGBASE+STM32_QUADSPI_PIR_OFFSET)   /* Polling Interval Register */
+#define STM32_QUADSPI_LPTR     (STM32_QSPI_REGBASE+STM32_QUADSPI_LPTR_OFFSET)  /* Low-Power Timeout Register */
 
 /* QSPI register bit definitions ********************************************/
 
@@ -221,4 +218,4 @@
  * Public Functions Prototypes
  ****************************************************************************/
 
-#endif /* __ARCH_ARM_SRC_STM32L4_HARDWARE_STM32L4_QSPI_H */
+#endif /* __ARCH_ARM_SRC_COMMON_STM32_HARDWARE_STM32_QSPI_V1_H */

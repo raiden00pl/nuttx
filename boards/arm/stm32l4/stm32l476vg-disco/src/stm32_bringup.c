@@ -67,7 +67,7 @@
 
 #ifdef HAVE_N25QXXX
 #  include <nuttx/spi/qspi.h>
-#  include "stm32l4_qspi.h"
+#  include "stm32_qspi.h"
 #endif
 
 /****************************************************************************
@@ -267,4 +267,3 @@ int stm32_bringup(void)
 
   return ret;
 }
-

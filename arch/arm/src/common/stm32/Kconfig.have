@@ -688,6 +688,9 @@ config STM32_HAVE_OCTOSPI2
 config STM32_HAVE_QSPI
 	bool
 
+config STM32_HAVE_IP_QSPI_V1
+	bool
+
 config STM32_HAVE_XSPI
 	bool
 

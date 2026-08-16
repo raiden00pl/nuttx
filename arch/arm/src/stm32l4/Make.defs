@@ -137,10 +137,6 @@ CHIP_CSRCS += stm32l4_pwm.c
 endif
 
 
-ifeq ($(CONFIG_STM32_QSPI),y)
-CHIP_CSRCS += stm32l4_qspi.c
-endif
-
 ifeq ($(CONFIG_STM32_FIREWALL),y)
 CHIP_CSRCS += stm32l4_firewall.c
 endif

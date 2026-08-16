@@ -230,6 +230,10 @@ if(CONFIG_STM32_1WIREDRIVER)
   list(APPEND SRCS stm32_1wire_m3m4_v1.c)
 endif()
 
+if(CONFIG_STM32_QSPI AND CONFIG_STM32_HAVE_IP_QSPI_V1)
+  list(APPEND SRCS stm32_qspi_m3m4_v1.c)
+endif()
+
 if(CONFIG_STM32_COMMON_LEGACY)
   list(
     APPEND
