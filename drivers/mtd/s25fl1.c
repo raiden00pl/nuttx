@@ -20,7 +20,7 @@
  *
  ****************************************************************************/
 
-/* Driver for QuadSPI-based S25FL116K, S25FL132K, and S25L164K */
+/* Driver for QuadSPI-based S25FL1K and S25FL-S devices */
 
 /****************************************************************************
  * Included Files
@@ -199,21 +199,21 @@
                                           *   0x42 | ADDR(MS) | ADDR(MID) |  *
                                           *   ADDR(LS) | data...             */
 
-/* Flash Manufacturer JEDEC IDs */
+/* S25FL1 JEDEC IDs */
 
-#define S25FL1_JEDEC_ID_SPANSION   0x01
-#define S25FL1_JEDEC_ID_ATMEL      0x1f
-#define S25FL1_JEDEC_ID_ST         0x20
-#define S25FL1_JEDEC_ID_SST        0xbf
-#define S25FL1_JEDEC_ID_MACRONIX   0xc2
-#define S25FL1_JEDEC_ID_WINBOND    0xef
+#define S25FL1_JEDEC_ID_SPANSION     0x01
+#define S25FL1K_JEDEC_DEVICE_TYPE    0x40
+#define S25FL1K_JEDEC_CAPACITY_MIN   0x15  /* S25FL116K */
+#define S25FL1K_JEDEC_CAPACITY_MAX   0x17  /* S25FL164K */
+#define S25FLS_JEDEC_DEVICE_TYPE     0x20
+#define S25FLS_JEDEC_CAPACITY_MIN    0x18  /* S25FL128S */
+#define S25FLS_JEDEC_CAPACITY_MAX    0x18  /* S25FL128S */
+#define S25FLS_JEDEC_ARCH_UNIFORM    0x00  /* Uniform 256 kB sectors */
 
-/* S25FL1 JEDIC IDs */
+/* JEDEC ID bytes: manufacturer, type, capacity, length, architecture */
 
-#define S25FL1_JEDEC_DEVICE_TYPE   0x40  /* S25FL1 memory device type */
-#define S25FL116K_JEDEC_CAPACITY   0x15  /* S25FL116K memory capacity */
-#define S25FL132K_JEDEC_CAPACITY   0x16  /* S25FL132K memory capacity */
-#define S25FL164K_JEDEC_CAPACITY   0x17  /* S25FL164K memory capacity */
+#define S25FL1_JEDEC_ID_LEN          5
+#define S25FL1_JEDEC_ARCH            4
 
 /* S25FL1 Registers *********************************************************/
 
@@ -269,27 +269,17 @@
 #define STATUS3_W56_63BYTE       (3 << STATUS3_W56_SHIFT)
                                             /* Bit 7: Reserved                      */
 
-/* Chip Geometries **********************************************************/
+/* Chip geometry ************************************************************/
 
-/* All members of the family support uniform 4K-byte sectors  */
+/* All supported devices have uniform 4-KiB erase sectors and 256-byte
+ * pages.  The JEDEC capacity byte is the base-2 logarithm of the device
+ * capacity in bytes.
+ */
 
-#define S25FL116K_SECTOR_SIZE    (4*1024)
-#define S25FL116K_SECTOR_SHIFT   (12)
-#define S25FL116K_SECTOR_COUNT   (512)
-#define S25FL116K_PAGE_SIZE      (256)
-#define S25FL116K_PAGE_SHIFT     (8)
-
-#define S25FL132K_SECTOR_SIZE    (4*1024)
-#define S25FL132K_SECTOR_SHIFT   (12)
-#define S25FL132K_SECTOR_COUNT   (1024)
-#define S25FL132K_PAGE_SIZE      (256)
-#define S25FL132K_PAGE_SHIFT     (8)
-
-#define S25FL164K_SECTOR_SIZE    (4*1024)
-#define S25FL164K_SECTOR_SHIFT   (12)
-#define S25FL164K_SECTOR_COUNT   (2048)
-#define S25FL164K_PAGE_SIZE      (256)
-#define S25FL164K_PAGE_SHIFT     (8)
+#define S25FL1_SECTOR_SHIFT      12
+#define S25FLS_SECTOR_SHIFT      16
+#define S25FLS_UNIFORM_SHIFT     18
+#define S25FL1_PAGE_SHIFT        8
 
 /* Cache flags **************************************************************/
 
@@ -319,6 +309,31 @@
  * Private Types
  ****************************************************************************/
 
+struct s25fl1_dev_s;
+
+typedef bool (*s25fl1_isprotected_t)(FAR struct s25fl1_dev_s *priv,
+                                     uint8_t status, off_t address);
+
+/* This type describes a group of devices with compatible commands and
+ * register semantics.
+ */
+
+struct s25fl1_profile_s
+{
+  FAR const char          *name;
+  uint8_t                  manufacturer;
+  uint8_t                  memory;
+  uint8_t                  capacity_min;
+  uint8_t                  capacity_max;
+  uint8_t                  sectorshift;
+  uint8_t                  uniformshift; /* 0 if no uniform option */
+  uint8_t                  erasecmd;
+  uint8_t                  pageshift;
+  uint8_t                  register_count;
+  uint8_t                  cmp_mask;
+  s25fl1_isprotected_t      isprotected;
+};
+
 /* This type represents the state of the MTD device.
  * The struct mtd_dev_s must appear at the beginning of the definition so
  * that you can freely cast between pointers to struct mtd_dev_s and struct
@@ -332,6 +347,7 @@ struct s25fl1_dev_s
   uint16_t               nsectors;    /* Number of erase sectors */
   uint8_t                sectorshift; /* Log2 of sector size */
   uint8_t                pageshift;   /* Log2 of page size */
+  FAR const struct s25fl1_profile_s *profile;
   FAR uint8_t           *cmdbuf;      /* Allocated command buffer */
   FAR uint8_t           *readbuf;     /* Allocated status read buffer */
 
@@ -370,6 +386,7 @@ static int  s25fl1_command_write(FAR struct qspi_dev_s *qspi,
 static uint8_t sf25fl1_read_status1(FAR struct s25fl1_dev_s *priv);
 static uint8_t sf25fl1_read_status2(FAR struct s25fl1_dev_s *priv);
 static uint8_t sf25fl1_read_status3(FAR struct s25fl1_dev_s *priv);
+static void s25fl1_read_registers(FAR struct s25fl1_dev_s *priv);
 static void s25fl1_write_enable(FAR struct s25fl1_dev_s *priv);
 static void s25fl1_write_disable(FAR struct s25fl1_dev_s *priv);
 
@@ -380,9 +397,10 @@ static int  s25fl1_protect(FAR struct s25fl1_dev_s *priv,
 static int  s25fl1_unprotect(FAR struct s25fl1_dev_s *priv,
                               off_t startblock,
                              size_t nblocks);
-static bool s25fl1_isprotected(FAR struct s25fl1_dev_s *priv,
-                               uint8_t status,
-                               off_t address);
+static bool s25fl1k_isprotected(FAR struct s25fl1_dev_s *priv,
+                                uint8_t status, off_t address);
+static bool s25fl1s_isprotected(FAR struct s25fl1_dev_s *priv,
+                                uint8_t status, off_t address);
 static int  s25fl1_erase_sector(FAR struct s25fl1_dev_s *priv,
                                 off_t offset);
 static int  s25fl1_erase_chip(FAR struct s25fl1_dev_s *priv);
@@ -429,6 +447,37 @@ static int  s25fl1_ioctl(FAR struct mtd_dev_s *dev,
 /****************************************************************************
  * Private Data
  ****************************************************************************/
+
+static const struct s25fl1_profile_s g_s25fl1_profiles[] =
+{
+  {
+    .name           = "S25FL1K",
+    .manufacturer   = S25FL1_JEDEC_ID_SPANSION,
+    .memory         = S25FL1K_JEDEC_DEVICE_TYPE,
+    .capacity_min   = S25FL1K_JEDEC_CAPACITY_MIN,
+    .capacity_max   = S25FL1K_JEDEC_CAPACITY_MAX,
+    .sectorshift    = S25FL1_SECTOR_SHIFT,
+    .erasecmd       = S25FL1_SECTOR_ERASE,
+    .pageshift      = S25FL1_PAGE_SHIFT,
+    .register_count = 3,
+    .cmp_mask       = STATUS2_CMP_MASK,
+    .isprotected    = s25fl1k_isprotected,
+  },
+  {
+    .name           = "S25FL-S",
+    .manufacturer   = S25FL1_JEDEC_ID_SPANSION,
+    .memory         = S25FLS_JEDEC_DEVICE_TYPE,
+    .capacity_min   = S25FLS_JEDEC_CAPACITY_MIN,
+    .capacity_max   = S25FLS_JEDEC_CAPACITY_MAX,
+    .sectorshift    = S25FLS_SECTOR_SHIFT,
+    .uniformshift   = S25FLS_UNIFORM_SHIFT,
+    .erasecmd       = S25FL1_BLOCK_ERASE,
+    .pageshift      = S25FL1_PAGE_SHIFT,
+    .register_count = 2,
+    .cmp_mask       = 0,
+    .isprotected    = s25fl1s_isprotected,
+  },
+};
 
 /****************************************************************************
  * Private Functions
@@ -592,6 +641,25 @@ static uint8_t sf25fl1_read_status3(FAR struct s25fl1_dev_s *priv)
 }
 
 /****************************************************************************
+ * Name: s25fl1_read_registers
+ ****************************************************************************/
+
+static void s25fl1_read_registers(FAR struct s25fl1_dev_s *priv)
+{
+  DEBUGASSERT(priv->profile != NULL);
+  DEBUGASSERT(priv->profile->register_count >= 2 &&
+              priv->profile->register_count <= 3);
+
+  priv->cmdbuf[0] = sf25fl1_read_status1(priv);
+  priv->cmdbuf[1] = sf25fl1_read_status2(priv);
+
+  if (priv->profile->register_count > 2)
+    {
+      priv->cmdbuf[2] = sf25fl1_read_status3(priv);
+    }
+}
+
+/****************************************************************************
  * Name:  s25fl1_write_enable
  ****************************************************************************/
 
@@ -629,9 +697,12 @@ static void s25fl1_write_disable(FAR struct s25fl1_dev_s *priv)
 
 static void s25fl1_write_status(FAR struct s25fl1_dev_s *priv)
 {
+  DEBUGASSERT(priv->profile != NULL);
+
   s25fl1_write_enable(priv);
   s25fl1_command_write(priv->qspi, S25FL1_WRITE_STATUS,
-                       (FAR const void *)priv->cmdbuf, 3);
+                       (FAR const void *)priv->cmdbuf,
+                       priv->profile->register_count);
   s25fl1_write_disable(priv);
 }
 
@@ -641,59 +712,56 @@ static void s25fl1_write_status(FAR struct s25fl1_dev_s *priv)
 
 static inline int s25fl1_readid(FAR struct s25fl1_dev_s *priv)
 {
+  FAR const struct s25fl1_profile_s *profile;
+  unsigned int i;
+
   /* Lock the QuadSPI bus and configure the bus. */
 
   s25fl1_lock(priv->qspi);
 
   /* Read the JEDEC ID */
 
-  s25fl1_command_read(priv->qspi, S25FL1_JEDEC_ID, priv->cmdbuf, 3);
+  s25fl1_command_read(priv->qspi, S25FL1_JEDEC_ID, priv->cmdbuf,
+                      S25FL1_JEDEC_ID_LEN);
 
   /* Unlock the bus */
 
   s25fl1_unlock(priv->qspi);
 
-  finfo("Manufacturer: %02x Device Type %02x, Capacity: %02x",
+  finfo("Manufacturer: %02x Device Type %02x, Capacity: %02x\n",
         priv->cmdbuf[0], priv->cmdbuf[1], priv->cmdbuf[2]);
 
-  /* Check for a recognized memory device type */
-
-  if (priv->cmdbuf[1] != S25FL1_JEDEC_DEVICE_TYPE)
+  for (i = 0; i < sizeof(g_s25fl1_profiles) /
+                      sizeof(g_s25fl1_profiles[0]); i++)
     {
-      ferr("ERROR: Unrecognized device type: %02x\n", priv->cmdbuf[1]);
-      return -ENODEV;
+      profile = &g_s25fl1_profiles[i];
+
+      if (priv->cmdbuf[0] == profile->manufacturer &&
+          priv->cmdbuf[1] == profile->memory &&
+          priv->cmdbuf[2] >= profile->capacity_min &&
+          priv->cmdbuf[2] <= profile->capacity_max)
+        {
+          priv->profile     = profile;
+          priv->sectorshift = profile->sectorshift;
+          if (profile->uniformshift != 0 &&
+              priv->cmdbuf[S25FL1_JEDEC_ARCH] == S25FLS_JEDEC_ARCH_UNIFORM)
+            {
+              priv->sectorshift = profile->uniformshift;
+            }
+
+          priv->pageshift   = profile->pageshift;
+          priv->nsectors    = 1u << (priv->cmdbuf[2] -
+                                     priv->sectorshift);
+
+          finfo("Profile: %s, sectors: %u\n",
+                profile->name, priv->nsectors);
+          return OK;
+        }
     }
 
-  /* Check for a supported capacity */
-
-  switch (priv->cmdbuf[2])
-    {
-      case S25FL116K_JEDEC_CAPACITY:
-        priv->sectorshift = S25FL116K_SECTOR_SHIFT;
-        priv->pageshift   = S25FL116K_PAGE_SHIFT;
-        priv->nsectors    = S25FL116K_SECTOR_COUNT;
-        break;
-
-      case S25FL132K_JEDEC_CAPACITY:
-        priv->sectorshift = S25FL132K_SECTOR_SHIFT;
-        priv->pageshift   = S25FL116K_PAGE_SHIFT;
-        priv->nsectors    = S25FL132K_SECTOR_COUNT;
-        break;
-
-      case S25FL164K_JEDEC_CAPACITY:
-        priv->sectorshift = S25FL164K_SECTOR_SHIFT;
-        priv->pageshift   = S25FL116K_PAGE_SHIFT;
-        priv->nsectors    = S25FL164K_SECTOR_COUNT;
-        break;
-
-      /* Support for this part is not implemented yet */
-
-      default:
-        ferr("ERROR: Unsupported memory capacity: %02x\n", priv->cmdbuf[2]);
-        return -ENODEV;
-    }
-
-  return OK;
+  ferr("ERROR: Unsupported JEDEC ID: %02x %02x %02x\n",
+       priv->cmdbuf[0], priv->cmdbuf[1], priv->cmdbuf[2]);
+  return -ENODEV;
 }
 
 /****************************************************************************
@@ -705,13 +773,11 @@ static int s25fl1_protect(FAR struct s25fl1_dev_s *priv,
 {
   /* Get the status register value to check the current protection */
 
-  priv->cmdbuf[0] = sf25fl1_read_status1(priv);
-  priv->cmdbuf[1] = sf25fl1_read_status2(priv);
-  priv->cmdbuf[2] = sf25fl1_read_status3(priv);
+  s25fl1_read_registers(priv);
 
-  if ((priv->cmdbuf[0] & STATUS1_BP_MASK) == STATUS1_BP_NONE)
+  if ((priv->cmdbuf[0] & STATUS1_BP_MASK) == STATUS1_BP_ALL)
     {
-      /* Protection already disabled */
+      /* Protection is already enabled */
 
       return 0;
     }
@@ -726,7 +792,7 @@ static int s25fl1_protect(FAR struct s25fl1_dev_s *priv,
       s25fl1_write_status(priv);
     }
 
-  /* Set the protection mask to zero.
+  /* Protect the entire device.
    * REVISIT:  This logic should really just set the BP bits as
    * necessary to protect the range of sectors.
    */
@@ -754,12 +820,10 @@ static int s25fl1_unprotect(FAR struct s25fl1_dev_s *priv,
 {
   /* Get the status register value to check the current protection */
 
-  priv->cmdbuf[0] = sf25fl1_read_status1(priv);
-  priv->cmdbuf[1] = sf25fl1_read_status2(priv);
-  priv->cmdbuf[2] = sf25fl1_read_status3(priv);
+  s25fl1_read_registers(priv);
 
   if ((priv->cmdbuf[0] & STATUS1_BP_MASK) == STATUS1_BP_NONE &&
-      (priv->cmdbuf[1] & STATUS2_CMP_MASK) == 0)
+      (priv->cmdbuf[1] & priv->profile->cmp_mask) == 0)
     {
       /* Protection already disabled */
 
@@ -782,7 +846,7 @@ static int s25fl1_unprotect(FAR struct s25fl1_dev_s *priv,
    */
 
   priv->cmdbuf[0] &= ~STATUS1_BP_MASK;
-  priv->cmdbuf[1] &= ~STATUS2_CMP_MASK;
+  priv->cmdbuf[1] &= ~priv->profile->cmp_mask;
   s25fl1_write_status(priv);
 
   /* Check the new status */
@@ -797,11 +861,11 @@ static int s25fl1_unprotect(FAR struct s25fl1_dev_s *priv,
 }
 
 /****************************************************************************
- * Name: s25fl1_isprotected
+ * Name: s25fl1k_isprotected
  ****************************************************************************/
 
-static bool s25fl1_isprotected(FAR struct s25fl1_dev_s *priv, uint8_t status,
-                               off_t address)
+static bool s25fl1k_isprotected(FAR struct s25fl1_dev_s *priv,
+                                uint8_t status, off_t address)
 {
   off_t protstart;
   off_t protend;
@@ -826,6 +890,7 @@ static bool s25fl1_isprotected(FAR struct s25fl1_dev_s *priv, uint8_t status,
   /* The BP field is the essentially a multiplier on this protection size */
 
   bp = (status & STATUS1_BP_MASK) >> STATUS1_BP_SHIFT;
+
   switch (bp)
     {
       case 0:
@@ -838,8 +903,8 @@ static bool s25fl1_isprotected(FAR struct s25fl1_dev_s *priv, uint8_t status,
       case 7:
         return true;
 
-       default:
-        protsize <<= (protsize << (bp - 1));
+      default:
+        protsize <<= bp - 1;
         break;
     }
 
@@ -854,11 +919,30 @@ static bool s25fl1_isprotected(FAR struct s25fl1_dev_s *priv, uint8_t status,
     }
   else
     {
-      protend   = 0x00200000;
+      protend   = (off_t)priv->nsectors << priv->sectorshift;
       protstart = protend - protsize;
     }
 
   return (address >= protstart && address < protend);
+}
+
+/****************************************************************************
+ * Name: s25fl1s_isprotected
+ ****************************************************************************/
+
+static bool s25fl1s_isprotected(FAR struct s25fl1_dev_s *priv,
+                                uint8_t status, off_t address)
+{
+  /* S25FL-S devices select top or bottom protection in configuration
+   * register 1.  The public protection operation currently supports only
+   * whole-device protection, so conservatively reject writes whenever any
+   * block-protection bit is set.
+   */
+
+  UNUSED(priv);
+  UNUSED(address);
+
+  return (status & STATUS1_BP_MASK) != STATUS1_BP_NONE;
 }
 
 /****************************************************************************
@@ -886,7 +970,7 @@ static int s25fl1_erase_sector(FAR struct s25fl1_dev_s *priv, off_t sector)
   address = (off_t)sector << priv->sectorshift;
 
   if ((status & STATUS1_BP_MASK) != 0 &&
-      s25fl1_isprotected(priv, status, address))
+      priv->profile->isprotected(priv, status, address))
     {
       ferr("ERROR: Flash protected: %02x", status);
       return -EACCES;
@@ -895,7 +979,7 @@ static int s25fl1_erase_sector(FAR struct s25fl1_dev_s *priv, off_t sector)
   /* Send the sector erase command */
 
   s25fl1_write_enable(priv);
-  s25fl1_command_address(priv->qspi, S25FL1_SECTOR_ERASE, address, 3);
+  s25fl1_command_address(priv->qspi, priv->profile->erasecmd, address, 3);
 
   /* Wait for erasure to finish */
 
@@ -1531,8 +1615,8 @@ static int s25fl1_ioctl(FAR struct mtd_dev_s *dev,
  * Name: s25fl1_initialize
  *
  * Description:
- *   Create an initialize MTD device instance for the QuadSPI-based ST24FL1
- *   FLASH part.
+ *   Create and initialize an MTD device instance for the QuadSPI-based
+ *   S25FL1 FLASH part.
  *
  *   MTD devices are not registered in the file system, but are created as
  *   instances that can be bound to other functions (such as a block or
@@ -1574,7 +1658,7 @@ FAR struct mtd_dev_s *s25fl1_initialize(FAR struct qspi_dev_s *qspi,
 
       /* Allocate a 4-byte buffer to support DMA command data */
 
-      priv->cmdbuf = (FAR uint8_t *)QSPI_ALLOC(qspi, 4);
+      priv->cmdbuf = (FAR uint8_t *)QSPI_ALLOC(qspi, S25FL1_JEDEC_ID_LEN);
       if (priv->cmdbuf == NULL)
         {
           ferr("ERROR Failed to allocate command buffer\n");
@@ -1605,9 +1689,7 @@ FAR struct mtd_dev_s *s25fl1_initialize(FAR struct qspi_dev_s *qspi,
 
       /* Enable quad mode */
 
-      priv->cmdbuf[0] = sf25fl1_read_status1(priv);
-      priv->cmdbuf[1] = sf25fl1_read_status2(priv);
-      priv->cmdbuf[2] = sf25fl1_read_status3(priv);
+      s25fl1_read_registers(priv);
 
       while ((priv->cmdbuf[1] & STATUS2_QUAD_ENABLE_MASK) == 0)
         {
