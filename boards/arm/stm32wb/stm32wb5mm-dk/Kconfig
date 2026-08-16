@@ -1,0 +1,16 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+if ARCH_BOARD_STM32WB5MM_DK
+
+# The TLC59731 LED controller uses a timing-sensitive serial transaction on
+# PA7, which is also the OLED SPI1 MOSI pin.  board_autoled_on() can be called
+# from interrupt and assertion contexts, where bus locking and this transfer
+# are not safe.  The board therefore supports CONFIG_USERLED only.
+
+config ARCH_LEDS
+	default n
+
+endif # ARCH_BOARD_STM32WB5MM_DK

@@ -2492,6 +2492,15 @@ config ARCH_BOARD_NUCLEO_WB55RG
 	---help---
 		STMicro Nucleo WB55RG board based on the STMicro STM32WB55RGV6 MCU.
 
+config ARCH_BOARD_STM32WB5MM_DK
+	bool "STM32WB5MM-DK"
+	depends on ARCH_CHIP_STM32WB55VG
+	select ARCH_HAVE_LEDS
+	select ARCH_HAVE_BUTTONS
+	select ARCH_HAVE_IRQBUTTONS
+	---help---
+		STMicro STM32WB5MM-DK board based on the STM32WB5MMG module.
+
 config ARCH_BOARD_NUCLEO_WL55JC
 	bool "STM32WL55 Nucleo WL55JC"
 	depends on ARCH_CHIP_STM32WL55JC_CPU1 || ARCH_CHIP_STM32WL55JC_CPU2
@@ -4507,6 +4516,7 @@ config ARCH_BOARD
 	default "nucleo-l552ze"                if ARCH_BOARD_NUCLEO_L552ZE
 	default "flipperzero"                  if ARCH_BOARD_FLIPPERZERO
 	default "nucleo-wb55rg"                if ARCH_BOARD_NUCLEO_WB55RG
+	default "stm32wb5mm-dk"                if ARCH_BOARD_STM32WB5MM_DK
 	default "nucleo-wl55jc"                if ARCH_BOARD_NUCLEO_WL55JC
 	default "nutiny-nuc120"                if ARCH_BOARD_NUTINY_NUC120
 	default "olimex-efm32g880f128-stk"     if ARCH_BOARD_OLIMEX_EFM32G880F128_STK
@@ -5447,6 +5457,9 @@ source "boards/arm/stm32wb/flipperzero/Kconfig"
 endif
 if ARCH_BOARD_NUCLEO_WB55RG
 source "boards/arm/stm32wb/nucleo-wb55rg/Kconfig"
+endif
+if ARCH_BOARD_STM32WB5MM_DK
+source "boards/arm/stm32wb/stm32wb5mm-dk/Kconfig"
 endif
 if ARCH_BOARD_AXOLOTI
 source "boards/arm/stm32f4/axoloti/Kconfig"
