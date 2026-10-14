@@ -30,8 +30,17 @@
 #include <syslog.h>
 
 #include <nuttx/fs/fs.h>
+#include <nuttx/board.h>
 
 #include <arch/board/board.h>
+
+#if defined(CONFIG_USERLED_LOWER) && !defined(CONFIG_ARCH_LEDS)
+#  include <nuttx/leds/userled.h>
+#endif
+
+#ifdef CONFIG_INPUT_BUTTONS_LOWER
+#  include <nuttx/input/buttons.h>
+#endif
 
 /* The STM32H7 FDCAN driver has its own SocketCAN interface */
 
@@ -156,6 +165,31 @@ static void stm32_i2c_register(int bus)
 int stm32_common_initialize(void)
 {
   int ret;
+
+#if defined(CONFIG_USERLED_LOWER) && !defined(CONFIG_ARCH_LEDS)
+  /* Register the user LED driver */
+
+  ret = userled_lower_initialize("/dev/userleds");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: userled_lower_initialize() failed: %d\n",
+             ret);
+    }
+#endif
+
+#if defined(CONFIG_INPUT_BUTTONS_LOWER)
+  /* Register the button driver */
+
+  ret = btn_lower_initialize("/dev/buttons");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: btn_lower_initialize() failed: %d\n", ret);
+    }
+#elif defined(CONFIG_ARCH_BUTTONS) && defined(BOARD_BUTTON_USER_GPIO)
+  /* Configure the button for use without the button driver */
+
+  board_button_initialize();
+#endif
 
 #ifdef HAVE_PROCFS
   /* Mount the procfs file system */

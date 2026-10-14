@@ -64,6 +64,17 @@ IKS01A2    ``CONFIG_BOARD_STM32_IKS01A2``      X-NUCLEO-IKS01A2 sensors, see
 The file systems are not mounted when ``CONFIG_DISABLE_MOUNTPOINT`` is
 set. The IWDG uses ``STM32_LSI_FREQUENCY`` from the board ``board.h``.
 
+The function also registers the drivers for the LEDs and the user button
+described below:
+
+===========  ==============================  =============================
+Feature      Enabled by                      Result
+===========  ==============================  =============================
+user LEDs    ``CONFIG_USERLED_LOWER``        ``/dev/userleds``
+             without ``CONFIG_ARCH_LEDS``
+user button  ``CONFIG_INPUT_BUTTONS_LOWER``  ``/dev/buttons``
+===========  ==============================  =============================
+
 Timers
 ------
 
@@ -123,3 +134,37 @@ driver.
 
 Boards with an ``iks01a2`` configuration: nucleo-f303re, nucleo-f767zi,
 nucleo-g491re, nucleo-h533re, nucleo-h743zi and nucleo-n657x0-q.
+
+LEDs and user button
+====================
+
+The LED and button logic lives in ``boards/arm/common/stm32/src``,
+``board_leds.c`` and ``board_buttons.c``. It is built for a board as soon
+as the board defines the pins in its ``board.h``:
+
+================================  ============================================
+Macro                             Meaning
+================================  ============================================
+``BOARD_LED1_GPIO``               pin of the first user LED (LD1 on Nucleo-144,
+                                  LD2 on Nucleo-64, LD3 on Nucleo-32)
+``BOARD_LED2_GPIO``               pin of the second LED, if ``BOARD_NLEDS > 1``
+``BOARD_LED3_GPIO``               pin of the third LED, if ``BOARD_NLEDS > 2``
+``BOARD_BUTTON_USER_GPIO``        pin of the user button B1
+``BOARD_BUTTON_USER_ACTIVE_LOW``  defined when a pressed B1 reads low
+================================  ============================================
+
+``board_userled()`` and ``/dev/userleds`` index the LEDs in that order.
+With ``CONFIG_ARCH_LEDS`` the common code uses the ``LED_*`` values from
+``board.h`` as follows:
+
+- One or two LEDs: LED1 turns on at ``LED_STACKCREATED`` and blinks on
+  ``LED_PANIC``. The other states do not use the LED.
+- Three LEDs: LED1 is on once the system is up and glows in signal
+  handlers, LED2 glows in interrupts, LED3 glows on assertions and blinks
+  on a panic. The ``LED_*`` values must be distinct.
+
+``board_buttons()`` reports B1 in ``BUTTON_USER_BIT`` and
+``board_button_irq()`` attaches to both edges of the button pin.
+
+Boards with other LED or button hardware, such as Nucleo-WB55RG,
+Nucleo-WL55JC and Nucleo-N657X0-Q, keep their own implementation.

@@ -24,7 +24,7 @@ ifeq ($(CONFIG_ARCH_BOARD_COMMON),y)
 
 STM32_BOARD_COMMON_DIR := $(TOPDIR)$(DELIM)boards$(DELIM)arm$(DELIM)common$(DELIM)stm32
 
-CSRCS += board_common.c
+CSRCS += board_common.c board_leds.c board_buttons.c
 
 ifeq ($(CONFIG_SENSORS_BMP180),y)
   CSRCS += stm32_bmp180.c

@@ -20,7 +20,7 @@
 #
 # ##############################################################################
 
-set(SRCS board_common.c)
+set(SRCS board_common.c board_leds.c board_buttons.c)
 
 if(CONFIG_SENSORS_BMP180)
   list(APPEND SRCS stm32_bmp180.c)
