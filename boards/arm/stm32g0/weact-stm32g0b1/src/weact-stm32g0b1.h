@@ -42,8 +42,6 @@
 #define GPIO_LED1      (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_HIGH | \
                         GPIO_OUTPUT_CLEAR | GPIO_PORTC | GPIO_PIN6)
 
-#define LED_DRIVER_PATH "/dev/userleds"
-
 /* BUTTONS
  *
  * The pushbutton is connected to GPIO PC13.
@@ -54,8 +52,6 @@
 #define NUM_IRQBUTTONS 1
 
 #define GPIO_BTN_USER  (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI | GPIO_PULLDOWN | GPIO_PORTC | GPIO_PIN13)
-
-#define BUTTONS_DRIVER_PATH "/dev/buttons"
 
 /****************************************************************************
  * Public Data

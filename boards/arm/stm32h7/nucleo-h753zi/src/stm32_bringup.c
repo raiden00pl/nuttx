@@ -34,7 +34,6 @@
 #include <nuttx/mtd/mtd.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/usb/usbmonitor.h>
-#include <nuttx/leds/userled.h>
 
 #ifdef CONFIG_STM32_OTGFS
 #include "stm32_usbhost.h"
@@ -49,10 +48,6 @@
 #endif
 
 #include "nucleo-h753zi.h"
-
-#ifdef CONFIG_INPUT_BUTTONS
-#  include <nuttx/input/buttons.h>
-#endif
 
 #include "board_common.h"
 
@@ -92,16 +87,6 @@ int stm32_bringup(void)
     }
 
   UNUSED(ret);
-
-#if !defined(CONFIG_ARCH_LEDS) && defined(CONFIG_USERLED_LOWER)
-  /* Register the LED driver */
-
-  ret = userled_lower_initialize("/dev/userleds");
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: userled_lower_initialize() failed: %d\n", ret);
-    }
-#endif
 
 #ifdef CONFIG_RAMMTD
   /* Create a RAM MTD device if configured */
@@ -158,16 +143,6 @@ int stm32_bringup(void)
         }
     }
 #endif
-
-#if defined(CONFIG_INPUT_BUTTONS_LOWER)
-  /* Register the BUTTON driver */
-
-  ret = btn_lower_initialize("/dev/buttons");
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: btn_lower_initialize() failed: %d\n", ret);
-    }
-#endif /* CONFIG_INPUT_BUTTONS */
 
 #ifdef HAVE_USBHOST
   /* Initialize USB host operation.  stm32_usbhost_initialize()

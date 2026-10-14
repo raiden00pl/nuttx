@@ -39,15 +39,6 @@
 
 /* Nucleo-U083RC GPIOs ******************************************************/
 
-/* User LED:
- *  LD4 - PA5
- */
-
-#define GPIO_LD4        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_MEDIUM | \
-                         GPIO_OUTPUT_CLEAR | GPIO_PORTA | GPIO_PIN5)
-
-#define LED_DRIVER_PATH "/dev/userleds"
-
 /* Button definitions *******************************************************/
 
 /*   B1 USER: the user button is connected to the I/O PC13 (pin 2) of the
@@ -57,9 +48,6 @@
 #define MIN_IRQBUTTON   BUTTON_USER
 #define MAX_IRQBUTTON   BUTTON_USER
 #define NUM_IRQBUTTONS  1
-
-#define GPIO_BTN_USER   (GPIO_INPUT | GPIO_PULLUP | GPIO_EXTI | \
-                         GPIO_PORTC | GPIO_PIN13)
 
 /****************************************************************************
  * Public Types

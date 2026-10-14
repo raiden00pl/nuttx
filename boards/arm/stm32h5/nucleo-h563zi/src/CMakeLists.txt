@@ -22,18 +22,8 @@
 
 set(SRCS stm32_boot.c stm32_bringup.c stm32_clockconfig.c)
 
-if(CONFIG_ARCH_LEDS)
-  list(APPEND SRCS stm32_autoleds.c)
-else()
-  list(APPEND SRCS stm32_userleds.c)
-endif()
-
 if(CONFIG_STM32_SPI)
   list(APPEND SRCS stm32_spi.c)
-endif()
-
-if(CONFIG_ARCH_BUTTONS)
-  list(APPEND SRCS stm32_buttons.c)
 endif()
 
 if(CONFIG_ADC)

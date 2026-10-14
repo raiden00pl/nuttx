@@ -33,20 +33,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* LED definitions **********************************************************/
-
-/* The Nucleo G0B1RE board has four LEDs, but only one is user controllable.
- * See board.h for description of these LEDs and their functions.
- *
- * If CONFIG_ARCH_LEDS is not defined, then the user can control the LED in
- * any way.  The following definition is used to access the LED.
- */
-
-#define GPIO_LED1      (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_HIGH | \
-                        GPIO_OUTPUT_CLEAR | GPIO_PORTA | GPIO_PIN5)
-
-#define LED_DRIVER_PATH "/dev/userleds"
-
 /* Button definitions *******************************************************/
 
 /* The Nucleo G0B1RE supports two buttons; only one button is controllable
@@ -61,9 +47,6 @@
 #define MIN_IRQBUTTON  BUTTON_USER
 #define MAX_IRQBUTTON  BUTTON_USER
 #define NUM_IRQBUTTONS 1
-
-#define GPIO_BTN_USER  (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI | GPIO_PORTC | \
-                        GPIO_PIN13)
 
 /****************************************************************************
  * Public Data

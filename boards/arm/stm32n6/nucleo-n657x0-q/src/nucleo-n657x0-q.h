@@ -37,8 +37,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* LED definitions **********************************************************/
-
 /* The Nucleo-N657X0-Q has three user LEDs (UM3417 silkscreen):
  *
  *   LD5  PG10  Red

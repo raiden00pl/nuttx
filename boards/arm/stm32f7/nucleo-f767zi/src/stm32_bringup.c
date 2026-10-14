@@ -35,7 +35,6 @@
 #include <nuttx/fs/fs.h>
 #include <nuttx/i2c/i2c_master.h>
 #include <nuttx/kmalloc.h>
-#include <nuttx/leds/userled.h>
 #include <nuttx/sensors/mpu60x0.h>
 
 #include "stm32_i2c.h"
@@ -50,10 +49,6 @@
 
 #ifdef CONFIG_SYSTEMTICK_HOOK
 #  include <semaphore.h>
-#endif
-
-#ifdef CONFIG_INPUT_BUTTONS
-#  include <nuttx/input/buttons.h>
 #endif
 
 #include "board_common.h"
@@ -86,16 +81,6 @@ int stm32_bringup(void)
              ret);
     }
 
-#ifdef CONFIG_INPUT_BUTTONS
-  /* Register the BUTTON driver */
-
-  ret = btn_lower_initialize("/dev/buttons");
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: btn_lower_initialize() failed: %d\n", ret);
-    }
-#endif
-
 #ifdef CONFIG_MPU60X0_I2C
   struct i2c_master_s *i2c;
   struct mpu_config_s *mpu_config;
@@ -120,16 +105,6 @@ int stm32_bringup(void)
     {
       syslog(LOG_ERR, "Failed to initialize GPIO Driver: %d\n", ret);
       return ret;
-    }
-#endif
-
-#if !defined(CONFIG_ARCH_LEDS) && defined(CONFIG_USERLED_LOWER)
-  /* Register the LED driver */
-
-  ret = userled_lower_initialize(LED_DRIVER_PATH);
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: userled_lower_initialize() failed: %d\n", ret);
     }
 #endif
 

@@ -368,6 +368,20 @@
 #define NUM_BUTTONS        1
 #define BUTTON_USER_BIT    (1 << BUTTON_USER)
 
+/* LED and button GPIOs */
+
+#define BOARD_LED1_GPIO        (GPIO_OUTPUT | GPIO_PUSHPULL | \
+                               GPIO_SPEED_50MHz | GPIO_OUTPUT_CLEAR | \
+                               GPIO_PORTB | GPIO_PIN0)
+#define BOARD_LED2_GPIO        (GPIO_OUTPUT | GPIO_PUSHPULL | \
+                               GPIO_SPEED_50MHz | GPIO_OUTPUT_CLEAR | \
+                               GPIO_PORTE | GPIO_PIN1)
+#define BOARD_LED3_GPIO        (GPIO_OUTPUT | GPIO_PUSHPULL | \
+                               GPIO_SPEED_50MHz | GPIO_OUTPUT_CLEAR | \
+                               GPIO_PORTB | GPIO_PIN14)
+#define BOARD_BUTTON_USER_GPIO (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI | \
+                               GPIO_PORTC | GPIO_PIN13)
+
 /* Alternate function pin selections ****************************************/
 
 /* ADC */

@@ -39,16 +39,6 @@
 
 /* Nucleo-C071RB GPIOs ******************************************************/
 
-/* User LEDs:
- *  LED1 - PA5
- *  LED2 - PC9
- */
-
-#define GPIO_LD1        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_MEDIUM | \
-                         GPIO_OUTPUT_CLEAR | GPIO_PORTA | GPIO_PIN5)
-#define GPIO_LD2        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_MEDIUM | \
-                         GPIO_OUTPUT_SET | GPIO_PORTC | GPIO_PIN9)
-
 /* Button definitions *******************************************************/
 
 /*   B1 USER: the user button is connected to the I/O PC13 (pin 2) of the
@@ -58,9 +48,6 @@
 #define MIN_IRQBUTTON   BUTTON_USER
 #define MAX_IRQBUTTON   BUTTON_USER
 #define NUM_IRQBUTTONS  1
-
-#define GPIO_BTN_USER   (GPIO_INPUT | GPIO_PULLUP | GPIO_EXTI | \
-                         GPIO_PORTC | GPIO_PIN13)
 
 /****************************************************************************
  * Public Types

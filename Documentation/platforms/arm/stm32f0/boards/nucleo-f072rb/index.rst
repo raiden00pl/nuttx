@@ -19,7 +19,7 @@ I/O PA5 (PB13 on other some other Nucleo-64 boards).
 
 These LEDs are not used by the board port unless CONFIG_ARCH_LEDS is
 defined.  In that case, the usage by the board port is defined in
-include/board.h and src/stm32_autoleds.c. The LEDs are used to encode
+include/board.h and board_leds.c. The LEDs are used to encode
 OS-related events as follows when the red LED (PE24) is available:
 
     ===================  =======================  ===========

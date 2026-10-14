@@ -32,8 +32,6 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/board.h>
-#include <nuttx/input/buttons.h>
-#include <nuttx/leds/userled.h>
 #include <nuttx/usb/cdcacm.h>
 #include <arch/board/board.h>
 
@@ -44,12 +42,7 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#undef HAVE_LEDS
 #undef HAVE_DAC
-
-#if !defined(CONFIG_ARCH_LEDS) && defined(CONFIG_USERLED_LOWER)
-#  define HAVE_LEDS 1
-#endif
 
 #if defined(CONFIG_DAC)
 #  define HAVE_DAC1 1
@@ -91,18 +84,6 @@ int stm32_bringup(void)
   if (ret < 0)
     {
       syslog(LOG_ERR, "ERROR: cdcacm_initialize failed: %d\n", ret);
-    }
-#endif
-
-#ifdef HAVE_LEDS
-  /* Register the LED driver */
-
-  ret = userled_lower_initialize(LED_DRIVER_PATH);
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: userled_lower_initialize() failed: %d\n",
-             ret);
-      return ret;
     }
 #endif
 

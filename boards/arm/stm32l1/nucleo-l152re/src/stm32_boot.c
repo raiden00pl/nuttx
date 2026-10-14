@@ -32,7 +32,6 @@
 
 #include <nuttx/board.h>
 #include <nuttx/fs/fs.h>
-#include <nuttx/leds/userled.h>
 #include <arch/board/board.h>
 
 #include "nucleo-l152re.h"
@@ -42,12 +41,7 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#undef HAVE_LEDS
 #undef HAVE_DAC
-
-#if !defined(CONFIG_ARCH_LEDS) && defined(CONFIG_USERLED_LOWER)
-#  define HAVE_LEDS 1
-#endif
 
 #if defined(CONFIG_DAC)
 #  define HAVE_DAC 1
@@ -118,17 +112,6 @@ void board_late_initialize(void)
 
 #ifdef CONFIG_STM32_SPI
   stm32_spiinitialize();
-#endif
-
-#ifdef HAVE_LEDS
-  /* Register the LED driver */
-
-  ret = userled_lower_initialize(LED_DRIVER_PATH);
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: userled_lower_initialize() failed: %d\n", ret);
-      return;
-    }
 #endif
 
 #ifdef CONFIG_MMCSD_SPI

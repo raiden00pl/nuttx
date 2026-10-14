@@ -49,15 +49,6 @@
 
 /* NUCLEO-H503RB GPIOs ******************************************************/
 
-/* LED  I/O  Color
- * LD2  PA5  Green
- * - When the I/O is HIGH, the LED is on.
- * - When the I/O is LOW, the LED is off
- */
-
-#define GPIO_LD2        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHZ | \
-                         GPIO_OUTPUT_CLEAR | GPIO_PORTA | GPIO_PIN5)
-
 /* Button definitions *******************************************************/
 
 /* B1 USER: the user button is connected to the I/O PC13 of the STM32
@@ -67,9 +58,6 @@
 #define MIN_IRQBUTTON   BUTTON_USER
 #define MAX_IRQBUTTON   BUTTON_USER
 #define NUM_IRQBUTTONS  1
-
-#define GPIO_BTN_USER   (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI | \
-                         GPIO_PORTC | GPIO_PIN13)
 
 /****************************************************************************
  * Public Types

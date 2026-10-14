@@ -31,22 +31,12 @@
 
 #include <nuttx/board.h>
 
-#ifdef CONFIG_USERLED
-#  include <nuttx/leds/userled.h>
-#endif
-
 #include "nucleo-g431kb.h"
 #include "board_common.h"
 
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
-
-#undef HAVE_LEDS
-
-#if !defined(CONFIG_ARCH_LEDS) && defined(CONFIG_USERLED_LOWER)
-#  define HAVE_LEDS 1
-#endif
 
 /****************************************************************************
  * Public Functions
@@ -75,17 +65,6 @@ int stm32_bringup(void)
       syslog(LOG_ERR, "ERROR: stm32_common_initialize() failed: %d\n",
              ret);
     }
-
-#ifdef HAVE_LEDS
-  /* Register the LED driver */
-
-  ret = userled_lower_initialize(LED_DRIVER_PATH);
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: userled_lower_initialize() failed: %d\n", ret);
-      return ret;
-    }
-#endif
 
 #ifdef CONFIG_PWM
   /* Initialize PWM and register the PWM driver. */

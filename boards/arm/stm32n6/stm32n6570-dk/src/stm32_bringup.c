@@ -31,8 +31,6 @@
 #include <debug.h>
 
 #include <nuttx/board.h>
-#include <nuttx/leds/userled.h>
-#include <nuttx/input/buttons.h>
 #include <nuttx/timers/rtc.h>
 #include <nuttx/net/realtek_phy.h>
 #include <nuttx/video/fb.h>
@@ -87,26 +85,6 @@ int stm32_bringup(void)
   if (ret < 0)
     {
       syslog(LOG_ERR, "ERROR: rtl8211f_register() failed: %d\n", ret);
-    }
-#endif
-
-#if !defined(CONFIG_ARCH_LEDS) && defined(CONFIG_USERLED_LOWER)
-  /* Register the LED driver */
-
-  ret = userled_lower_initialize("/dev/userleds");
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: userled_lower_initialize() failed: %d\n", ret);
-    }
-#endif
-
-#ifdef CONFIG_INPUT_BUTTONS_LOWER
-  /* Register the button driver */
-
-  ret = btn_lower_initialize("/dev/buttons");
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: btn_lower_initialize() failed: %d\n", ret);
     }
 #endif
 

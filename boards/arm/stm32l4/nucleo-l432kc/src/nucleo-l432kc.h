@@ -63,19 +63,6 @@
 #  define HAVE_W25 1
 #endif
 
-/* LED.  User LD3: the green LED is a user LED connected to Arduino signal
- * D13 corresponding to MCU I/O PB3 (pin 26)
- * target.
- *
- * - When the I/O is HIGH value, the LED is on.
- * - When the I/O is LOW, the LED is off.
- */
-
-#define GPIO_LD3 \
-  (GPIO_PORTB | GPIO_PIN3 | GPIO_OUTPUT_CLEAR | GPIO_OUTPUT | GPIO_PULLUP | \
-   GPIO_SPEED_50MHz)
-#define LED_DRIVER_PATH "/dev/userleds"
-
 /* SPI chip selects */
 
 #ifdef CONFIG_MTD_AT45DB

@@ -49,22 +49,6 @@
 
 /* NUCLEO-H563ZI GPIOs ******************************************************/
 
-/* LED  I/O  Color
- * LD1  PB0  Green
- * LD2  PF4  Yellow
- * LD3  PG4  Red
- *
- * - When the I/O is LOW, the LED is on.
- * - When the I/O is HIGH value, the LED is off
- */
-
-#define GPIO_LD1        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHZ | \
-                         GPIO_OUTPUT_SET | GPIO_PORTB | GPIO_PIN0)
-#define GPIO_LD2       (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHZ | \
-                         GPIO_OUTPUT_SET | GPIO_PORTF | GPIO_PIN4)
-#define GPIO_LD3       (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHZ | \
-                         GPIO_OUTPUT_SET | GPIO_PORTG | GPIO_PIN4)
-
 /* Button definitions *******************************************************/
 
 /* B1 USER: the user button is connected to the I/O PC13 (pin 2) of the STM32
@@ -74,9 +58,6 @@
 #define MIN_IRQBUTTON   BUTTON_USER
 #define MAX_IRQBUTTON   BUTTON_USER
 #define NUM_IRQBUTTONS  1
-
-#define GPIO_BTN_USER   (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI | \
-                         GPIO_PORTC | GPIO_PIN13)
 
 /****************************************************************************
  * Public Types

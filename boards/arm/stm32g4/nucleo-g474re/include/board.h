@@ -194,6 +194,11 @@
 #define LED_ASSERTION                  2
 #define LED_PANIC                      3
 
+/* LED and button GPIOs */
+
+#define BOARD_LED1_GPIO (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_5MHz | \
+                        GPIO_OUTPUT_CLEAR | GPIO_PORTA | GPIO_PIN5)
+
 /* Button definitions *******************************************************/
 
 /* Alternate function pin selections ****************************************/

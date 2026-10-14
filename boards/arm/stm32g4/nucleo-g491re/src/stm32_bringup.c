@@ -29,7 +29,6 @@
 #include <syslog.h>
 
 #include <nuttx/board.h>
-#include <nuttx/input/buttons.h>
 
 #include "board_common.h"
 #include "nucleo-g491re.h"
@@ -50,16 +49,6 @@ int stm32_bringup(void)
       syslog(LOG_ERR, "ERROR: stm32_common_initialize() failed: %d\n",
              ret);
     }
-
-#ifdef CONFIG_INPUT_BUTTONS
-  /* Register the BUTTON lower-half driver. */
-
-  ret = btn_lower_initialize("/dev/buttons");
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: btn_lower_initialize() failed: %d\n", ret);
-    }
-#endif
 
   UNUSED(ret);
   return OK;

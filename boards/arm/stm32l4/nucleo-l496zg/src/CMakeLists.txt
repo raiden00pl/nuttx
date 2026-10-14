@@ -22,16 +22,6 @@
 
 set(SRCS stm32_boot.c stm32_bringup.c)
 
-if(CONFIG_ARCH_LEDS)
-  list(APPEND SRCS stm32_autoleds.c)
-else()
-  list(APPEND SRCS stm32_userleds.c)
-endif()
-
-if(CONFIG_ARCH_BUTTONS)
-  list(APPEND SRCS stm32_buttons.c)
-endif()
-
 if(CONFIG_BOARDCTL_IOCTL)
   list(APPEND SRCS stm32_ioctl.c)
 endif()

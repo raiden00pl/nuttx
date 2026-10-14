@@ -33,32 +33,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* LED definitions **********************************************************/
-
-/* The NUCLEO G474RE board has three LEDs.  Two of these are controlled by
- * logic on the board and are not available for software control:
- *
- * LD1 COM:  LD1 default status is green.  LD1 turns to red to indicate that
- *           communications are in progress between the PC and the
- *           ST-LINK/V3.
- * LD3 PWR:  green LED indicates that the board is powered.
- *
- * And one can be controlled by software:
- *
- * User LD2: green LED is a user LED connected to the I/O PA5 of the
- *           STM32G474RE.
- *
- * If CONFIG_ARCH_LEDS is not defined, then the user can control the LED in
- * any way.  The following definition is used to access the LED.
- */
-
-#define GPIO_LED1                      (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                        GPIO_SPEED_5MHz | \
-                                        GPIO_OUTPUT_CLEAR | \
-                                        GPIO_PORTA | GPIO_PIN5)
-
-#define LED_DRIVER_PATH                "/dev/userleds"
-
 /****************************************************************************
  * Public Data
  ****************************************************************************/

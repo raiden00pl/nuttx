@@ -33,29 +33,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* LED definitions **********************************************************/
-
-/* Nucleo G070RB board has three LEDs. Two of these are controlled by
- * logic on the board and are not available for software control:
- *
- * LD1 COM:  LD1 default status is red.  LD1 turns to green to indicate that
- *           communications are in progress between the PC and the
- *           ST-LINK/V2-1.
- * LD3 5V_PWR:  green LED indicates that the board is powered by a 5V source.
- *
- * And one can be controlled by software:
- *
- * User LD4: green LED is a user LED connected to STM32 I/O PA5.
- *
- * If CONFIG_ARCH_LEDS is not defined, then the user can control the LED in
- * any way.  The following definition is used to access the LED.
- */
-
-#define GPIO_LED1      (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_HIGH | \
-                        GPIO_OUTPUT_CLEAR | GPIO_PORTA | GPIO_PIN5)
-
-#define LED_DRIVER_PATH "/dev/userleds"
-
 /* Button definitions *******************************************************/
 
 /* Nucleo G070RB supports two buttons; only one button is controllable
@@ -81,9 +58,6 @@
 #define MAX_IRQBUTTON  BUTTON_USER
 #define NUM_IRQBUTTONS 1
 
-#define GPIO_BTN_USER  (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI | GPIO_PORTC | \
-                        GPIO_PIN13)
-
 /* GPIO pins used by the GPIO Subsystem */
 
 #define BOARD_NGPIOIN     1 /* Amount of GPIO Input pins */
@@ -96,7 +70,7 @@
 
 /* Interrupt pins */
 
-#define GPIO_INT1         GPIO_BTN_USER
+#define GPIO_INT1         BOARD_BUTTON_USER_GPIO
 
 /* Output pins */
 

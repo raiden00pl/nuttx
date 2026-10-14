@@ -30,14 +30,6 @@
 
 #include <nuttx/fs/fs.h>
 
-#if defined(CONFIG_USERLED) && !defined(CONFIG_ARCH_LEDS)
-#  include <nuttx/leds/userled.h>
-#endif
-
-#ifdef CONFIG_INPUT_BUTTONS
-#  include <nuttx/input/buttons.h>
-#endif
-
 #include "nucleo-h7s3l8.h"
 #include "board_common.h"
 
@@ -70,27 +62,6 @@ int stm32_bringup(void)
     }
 
   UNUSED(ret);
-
-#if !defined(CONFIG_ARCH_LEDS) && defined(CONFIG_USERLED_LOWER)
-  /* Register the LED driver */
-
-  ret = userled_lower_initialize("/dev/userleds");
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: userled_lower_initialize() failed: %d\n",
-             ret);
-    }
-#endif
-
-#ifdef CONFIG_INPUT_BUTTONS_LOWER
-  /* Register the BUTTON driver */
-
-  ret = btn_lower_initialize("/dev/buttons");
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: btn_lower_initialize() failed: %d\n", ret);
-    }
-#endif
 
   return OK;
 }

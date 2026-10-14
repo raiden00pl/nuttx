@@ -169,49 +169,39 @@
  *  LD3: PB14   RED
  */
 
+#define BOARD_LED1        0
+#define BOARD_LED2        1
+#define BOARD_LED3        2
 #define BOARD_NLEDS       3
 
-#define GPIO_LD1 \
-(GPIO_PORTB | GPIO_PIN0 | GPIO_OUTPUT_CLEAR | GPIO_OUTPUT | GPIO_PULLUP | \
-GPIO_SPEED_50MHz)
+#define BOARD_LED1_BIT    (1 << BOARD_LED1)
+#define BOARD_LED2_BIT    (1 << BOARD_LED2)
+#define BOARD_LED3_BIT    (1 << BOARD_LED3)
 
-#define GPIO_LD2 \
-(GPIO_PORTB | GPIO_PIN7 | GPIO_OUTPUT_CLEAR | GPIO_OUTPUT | GPIO_PULLUP | \
-GPIO_SPEED_50MHz)
-
-#define GPIO_LD3 \
-(GPIO_PORTB | GPIO_PIN14 | GPIO_OUTPUT_CLEAR | GPIO_OUTPUT | GPIO_PULLUP | \
-GPIO_SPEED_50MHz)
-
-/* These LEDs are not used by the board port unless CONFIG_ARCH_LEDS is
- * defined.  In that case, the usage by the board port is defined in
- * include/board.h and src/sam_leds.c. The LEDs are used to encode OS-related
- * events as follows when the red LED (PE24) is available:
+/* If CONFIG_ARCH_LEDS is defined, the usage by the board port is defined in
+ * boards/arm/common/stm32/src/board_leds.c. The LEDs are used to encode
+ * OS-related events as follows:
  *
- *   SYMBOL                Meaning
- *   -------------------  -----------------------
- *   LED_STARTED          NuttX has been started
- *   LED_HEAPALLOCATE     Heap has been allocated
- *   LED_IRQSENABLED      Interrupts enabled
- *   LED_STACKCREATED     Idle stack created
- *   LED_INIRQ            In an interrupt
- *   LED_SIGNAL           In a signal handler
- *   LED_ASSERTION        An assertion failed
- *   LED_PANIC            The system has crashed
- *   LED_IDLE             MCU is in sleep mode
- *
- * Thus if LD2, NuttX has successfully booted and is, apparently, running
- * normally.  If LD2 is flashing at approximately 2Hz, then a fatal error
- * has been detected and the system has halted.
+ *   SYMBOL                Meaning                   LED1   LED2   LED3
+ *   -------------------  -----------------------  ------ ------ ------
  */
 
-#define LED_STARTED      1
-#define LED_HEAPALLOCATE 0
-#define LED_IRQSENABLED  0
-#define LED_STACKCREATED 3
-#define LED_INIRQ        0
-#define LED_SIGNAL       0
-#define LED_ASSERTION    1
-#define LED_PANIC        1
+#define LED_STARTED        0 /* NuttX has been started   OFF    OFF   OFF  */
+#define LED_HEAPALLOCATE   1 /* Heap has been allocated  OFF    OFF   ON   */
+#define LED_IRQSENABLED    2 /* Interrupts enabled       OFF    ON    OFF  */
+#define LED_STACKCREATED   3 /* Idle stack created       OFF    ON    ON   */
+#define LED_INIRQ          4 /* In an interrupt          N/C    N/C   GLOW */
+#define LED_SIGNAL         5 /* In a signal handler      N/C    GLOW  N/C  */
+#define LED_ASSERTION      6 /* An assertion failed      GLOW   N/C   GLOW */
+#define LED_PANIC          7 /* The system has crashed   Blink  OFF   N/C  */
+
+/* LED GPIOs */
+
+#define BOARD_LED1_GPIO (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_50MHz | \
+                        GPIO_OUTPUT_CLEAR | GPIO_PORTB | GPIO_PIN0)
+#define BOARD_LED2_GPIO (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_50MHz | \
+                        GPIO_OUTPUT_CLEAR | GPIO_PORTB | GPIO_PIN7)
+#define BOARD_LED3_GPIO (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_50MHz | \
+                        GPIO_OUTPUT_CLEAR | GPIO_PORTB | GPIO_PIN14)
 
 #endif /* __BOARDS_ARM_STM32_NUCLEO_F412ZG_INCLUDE_BOARD_H */

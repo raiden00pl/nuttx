@@ -33,32 +33,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* LED definitions **********************************************************/
-
-/* The Nucleo G431KB board has four LEDs. Three of these are controlled by
- * logic on the board and are not available for software control:
- *
- * LD1 COM:  LD1 default status is red. LD1 turns to green to indicate that
- *           communications are in progress between the PC and the
- *           ST-LINK/V3.
- * LD3  OC:  indicates that the board power consumption on USB ST-LINK
- *           exceeds 500mA.
- * LD4 PWR:  green LED indicates that the board is powered.
- *
- * And one can be controlled by software:
- *
- * User LD2: green LED is a user LED connected to the I/O PA5 of the
- *           STM32G431KB.
- *
- * If CONFIG_ARCH_LEDS is not defined, then the user can control the LED in
- * any way.  The following definition is used to access the LED.
- */
-
-#define GPIO_LED1      (GPIO_OUTPUT|GPIO_PUSHPULL|GPIO_SPEED_50MHz| \
-                        GPIO_OUTPUT_CLEAR|GPIO_PORTB|GPIO_PIN8)
-
-#define LED_DRIVER_PATH                "/dev/userleds"
-
 /* PWM */
 
 #define NUCLEOG431KB_PWM_TIMER   1

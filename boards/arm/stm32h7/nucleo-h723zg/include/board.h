@@ -332,7 +332,7 @@
 #define BOARD_LED3_BIT    (1 << BOARD_LED3)
 
 /* If CONFIG_ARCH_LEDS is defined, the usage by the board port is defined in
- * include/board.h and src/stm32_autoleds.c.
+ * include/board.h and board_leds.c.
  * The LEDs are used to encode OS-related events as follows:
  *
  *
@@ -366,6 +366,20 @@
 #define BUTTON_USER        0
 #define NUM_BUTTONS        1
 #define BUTTON_USER_BIT    (1 << BUTTON_USER)
+
+/* LED and button GPIOs */
+
+#define BOARD_LED1_GPIO        (GPIO_OUTPUT | GPIO_PUSHPULL | \
+                               GPIO_SPEED_50MHz | GPIO_OUTPUT_CLEAR | \
+                               GPIO_PORTB | GPIO_PIN0)
+#define BOARD_LED2_GPIO        (GPIO_OUTPUT | GPIO_PUSHPULL | \
+                               GPIO_SPEED_50MHz | GPIO_OUTPUT_CLEAR | \
+                               GPIO_PORTE | GPIO_PIN1)
+#define BOARD_LED3_GPIO        (GPIO_OUTPUT | GPIO_PUSHPULL | \
+                               GPIO_SPEED_50MHz | GPIO_OUTPUT_CLEAR | \
+                               GPIO_PORTB | GPIO_PIN14)
+#define BOARD_BUTTON_USER_GPIO (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI | \
+                               GPIO_PORTC | GPIO_PIN13)
 
 /* Alternate function pin selections ****************************************/
 

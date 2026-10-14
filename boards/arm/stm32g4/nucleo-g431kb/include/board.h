@@ -208,6 +208,11 @@
 #define LED_ASSERTION    2
 #define LED_PANIC        1
 
+/* LED and button GPIOs */
+
+#define BOARD_LED1_GPIO (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_50MHz | \
+                        GPIO_OUTPUT_CLEAR | GPIO_PORTB | GPIO_PIN8)
+
 /* Button definitions *******************************************************/
 
 /* The Nucleo G431KB don't have buttons that are controllable by software:

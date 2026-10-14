@@ -33,30 +33,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* LED definitions **********************************************************/
-
-/* The Nucleo F103RB board has three LEDs.  Two of these are controlled by
- * logic on the board and are not available for software control:
- *
- * LD1 COM:  LD1 default status is red.  LD1 turns to green to indicate that
- *           communications are in progress between the PC and the
- *           ST-LINK/V2-1.
- * LD3 PWR:  red LED indicates that the board is powered.
- *
- * And one can be controlled by software:
- *
- * User LD2: green LED is a user LED connected to the I/O PA5 of the
- *           STM32F103RBT6.
- *
- * If CONFIG_ARCH_LEDS is not defined, then the user can control the LED in
- * any way.  The following definition is used to access the LED.
- */
-
-#define GPIO_LED1      (GPIO_OUTPUT|GPIO_CNF_OUTPP|GPIO_MODE_50MHz|\
-                        GPIO_OUTPUT_CLEAR|GPIO_PORTA|GPIO_PIN5)
-
-#define LED_DRIVER_PATH "/dev/userleds"
-
 /* Button definitions *******************************************************/
 
 /* The Nucleo F103RB supports two buttons; only one button is controllable
@@ -72,8 +48,6 @@
 #define MIN_IRQBUTTON  BUTTON_USER
 #define MAX_IRQBUTTON  BUTTON_USER
 #define NUM_IRQBUTTONS 1
-
-#define GPIO_BTN_USER  (GPIO_INPUT|GPIO_CNF_INFLOAT|GPIO_EXTI|GPIO_PORTC|GPIO_PIN13)
 
 /* PWM */
 

@@ -163,6 +163,15 @@
 
 #define BUTTON_USER_BIT  (1 << BUTTON_USER)
 
+/* LED and button GPIOs */
+
+#define BOARD_LED1_GPIO        (GPIO_OUTPUT | GPIO_CNF_OUTPP | \
+                               GPIO_MODE_50MHz | GPIO_OUTPUT_CLEAR | \
+                               GPIO_PORTA | GPIO_PIN5)
+#define BOARD_BUTTON_USER_GPIO (GPIO_INPUT | GPIO_CNF_INFLOAT | GPIO_EXTI | \
+                               GPIO_PORTC | GPIO_PIN13)
+#define BOARD_BUTTON_USER_ACTIVE_LOW
+
 /* Alternate function pin selections ****************************************/
 
 /* DMA channels *************************************************************/

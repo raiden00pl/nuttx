@@ -198,7 +198,7 @@
 
 /* These LEDs are not used by the board port unless CONFIG_ARCH_LEDS is
  * defined.  In that case, the usage by the board port is defined in
- * include/board.h and src/sam_leds.c. The LEDs are used to encode OS-related
+ * include/board.h and board_leds.c. The LEDs are used to encode OS-related
  * events as follows when the red LED (PE24) is available:
  *
  *   SYMBOL                Meaning                   LD3
@@ -226,6 +226,11 @@
 #define LED_SIGNAL       2
 #define LED_ASSERTION    2
 #define LED_PANIC        1
+
+/* LED and button GPIOs */
+
+#define BOARD_LED1_GPIO (GPIO_PORTB | GPIO_PIN3 | GPIO_OUTPUT_CLEAR | \
+                        GPIO_OUTPUT | GPIO_PULLUP | GPIO_SPEED_50MHz)
 
 /* Quadrature encoder
  * Default is to use timer 5 (32-bit) and encoder on PA0/PA1

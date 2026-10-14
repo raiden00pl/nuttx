@@ -39,19 +39,11 @@
 
 /* NUCLEO-C562RE GPIOs ******************************************************/
 
-/* LD1 is connected to PA5 and is active high. */
-
-#define GPIO_LD1        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHZ | \
-                         GPIO_OUTPUT_CLEAR | GPIO_PORTA | GPIO_PIN5)
-
 /* B1 USER is connected to PC13 and is active high. */
 
 #define MIN_IRQBUTTON   BUTTON_USER
 #define MAX_IRQBUTTON   BUTTON_USER
 #define NUM_IRQBUTTONS  1
-
-#define GPIO_BTN_USER   (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI | \
-                         GPIO_PORTC | GPIO_PIN13)
 
 /****************************************************************************
  * Public Function Prototypes

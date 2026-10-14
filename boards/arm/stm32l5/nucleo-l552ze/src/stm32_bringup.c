@@ -29,8 +29,6 @@
 #include <sys/types.h>
 #include <nuttx/debug.h>
 
-#include <nuttx/input/buttons.h>
-#include <nuttx/leds/userled.h>
 #include <nuttx/board.h>
 
 #include "nucleo-l552ze.h"
@@ -70,34 +68,6 @@ int stm32_bringup(void)
       syslog(LOG_ERR, "ERROR: stm32_common_initialize() failed: %d\n",
              ret);
     }
-
-#if !defined(CONFIG_ARCH_LEDS) && defined(CONFIG_USERLED_LOWER)
-  /* Register the LED driver */
-
-  ret = userled_lower_initialize("/dev/userleds");
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "ERROR: userled_lower_initialize() failed: %d\n", ret);
-    }
-#endif
-
-#ifdef CONFIG_INPUT_BUTTONS
-#ifdef CONFIG_INPUT_BUTTONS_LOWER
-  iinfo("Initializing button driver\n");
-
-  /* Register the BUTTON driver */
-
-  ret = btn_lower_initialize("/dev/buttons");
-  if (ret < 0)
-    {
-      ierr("ERROR: btn_lower_initialize() failed: %d\n", ret);
-    }
-#else
-  /* Enable BUTTON support for some other purpose */
-
-  board_button_initialize();
-#endif
-#endif /* CONFIG_INPUT_BUTTONS */
 
   UNUSED(ret);
   return OK;

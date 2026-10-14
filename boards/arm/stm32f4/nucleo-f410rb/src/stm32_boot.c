@@ -65,12 +65,6 @@ void stm32_boardinitialize(void)
 
   board_autoled_initialize();
 #endif
-
-#ifdef CONFIG_ARCH_BUTTONS
-  /* Configure on-board BUTTONs if BUTTON support has been selected. */
-
-  board_button_initialize();
-#endif
 }
 
 /****************************************************************************

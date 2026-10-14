@@ -49,22 +49,6 @@
 
 /* Nucleo-L552ZE GPIOs ******************************************************/
 
-/* LED  I/O  Pin  Color
- * LD1  PC7   97  Green
- * LD2  PB7  136  Blue
- * LD3  PA9  101  Red
- *
- * - When the I/O is HIGH value, the LED is on.
- * - When the I/O is LOW, the LED is off.
- */
-
-#define GPIO_LD1        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHZ | \
-                         GPIO_OUTPUT_CLEAR | GPIO_PORTC | GPIO_PIN7)
-#define GPIO_LD2        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHZ | \
-                         GPIO_OUTPUT_CLEAR | GPIO_PORTB | GPIO_PIN7)
-#define GPIO_LD3        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHZ | \
-                         GPIO_OUTPUT_CLEAR | GPIO_PORTA | GPIO_PIN9)
-
 /* Button definitions *******************************************************/
 
 /* B1 USER: the user button is connected to the I/O PC13 (pin 7) of the STM32
@@ -74,9 +58,6 @@
 #define MIN_IRQBUTTON   BUTTON_USER
 #define MAX_IRQBUTTON   BUTTON_USER
 #define NUM_IRQBUTTONS  1
-
-#define GPIO_BTN_USER   (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI | \
-                         GPIO_PORTC | GPIO_PIN13)
 
 /****************************************************************************
  * Public Types

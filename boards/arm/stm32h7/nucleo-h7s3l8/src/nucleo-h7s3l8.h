@@ -36,32 +36,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* LEDS
- *
- * The green LD1, yellow LD2 and red LD3 LEDs are connected to PD10, PD13 and
- * PB7 respectively.  A high output illuminates each LED.
- */
-
-#define GPIO_LD1        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
-                         GPIO_OUTPUT_CLEAR | GPIO_PORTD | GPIO_PIN10)
-#define GPIO_LD2        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
-                         GPIO_OUTPUT_CLEAR | GPIO_PORTD | GPIO_PIN13)
-#define GPIO_LD3        (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
-                         GPIO_OUTPUT_CLEAR | GPIO_PORTB | GPIO_PIN7)
-
-#define GPIO_LED_GREEN  GPIO_LD1
-#define GPIO_LED_YELLOW GPIO_LD2
-#define GPIO_LED_RED    GPIO_LD3
-
-/* BUTTONS
- *
- * The blue B2 user button is connected to PC13.  The input is low while the
- * button is pressed.  GPIO_EXTI permits interrupt button support.
- */
-
-#define GPIO_BTN_USER   (GPIO_INPUT | GPIO_PULLUP | GPIO_EXTI | \
-                         GPIO_PORTC | GPIO_PIN13)
-
 /* procfs file system */
 
 /****************************************************************************
