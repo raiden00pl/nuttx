@@ -33,6 +33,7 @@
 #include <poll.h>
 #include <sched.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -859,6 +860,49 @@ errout_with_state:
   return ret;
 }
 
+/****************************************************************************
+ * Name: can_raw_checklen
+ *
+ * Description:
+ *   Check the length field of the frame in msg.  can_dlc of a classic frame
+ *   is the 4-bit DLC (9..15 carry 8 data bytes), len of a CAN FD frame is
+ *   the data length; both are at the same offset.  The frame can be split
+ *   over several iovecs.
+ *
+ * Input Parameters:
+ *   msg       The message with the frame
+ *   total_len Size of the frame: CAN_MTU or CANFD_MTU
+ *
+ * Returned Value:
+ *   OK if the length field is valid, -EINVAL if not.
+ *
+ ****************************************************************************/
+
+static int can_raw_checklen(FAR const struct msghdr *msg, size_t total_len)
+{
+  size_t offset = offsetof(struct canfd_frame, len);
+  uint8_t len = 0;
+  size_t i;
+
+  for (i = 0; i < msg->msg_iovlen; i++)
+    {
+      if (offset < msg->msg_iov[i].iov_len)
+        {
+          len = ((FAR const uint8_t *)msg->msg_iov[i].iov_base)[offset];
+          break;
+        }
+
+      offset -= msg->msg_iov[i].iov_len;
+    }
+
+  if (len > (total_len == CAN_MTU ? CANFD_MAX_DLC : CANFD_MAX_DLEN))
+    {
+      return -EINVAL;
+    }
+
+  return OK;
+}
+
 #ifndef CONFIG_NET_CAN_WRITE_BUFFERS
 /****************************************************************************
  * Name: psock_send_eventhandler
@@ -1029,6 +1073,12 @@ static ssize_t can_raw_sendmsg(FAR struct socket *psock,
         {
           return -EINVAL;
         }
+    }
+
+  ret = can_raw_checklen(msg, total_len);
+  if (ret < 0)
+    {
+      return ret;
     }
 
   if (msg->msg_iovlen > 1)
@@ -1365,6 +1415,12 @@ static ssize_t can_raw_sendmsg(FAR struct socket *psock,
         {
           return -EINVAL;
         }
+    }
+
+  ret = can_raw_checklen(msg, total_len);
+  if (ret < 0)
+    {
+      return ret;
     }
 
   nonblock =

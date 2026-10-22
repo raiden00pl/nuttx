@@ -1117,9 +1117,7 @@ static int ctucanfd_sock_transmit(FAR struct netdev_lowerhalf_s *dev,
   uint32_t                    offset;
   int                         txidx;
   int                         i;
-#ifdef CONFIG_NET_CAN_CANFD
   int                         wirelen;
-#endif
 
   /* Get TX empty buffer */
 
@@ -1182,16 +1180,19 @@ static int ctucanfd_sock_transmit(FAR struct netdev_lowerhalf_s *dev,
       ctucanfd_putreg(priv, offset + CTUCANFD_TXBUF_TSL, 0);
       ctucanfd_putreg(priv, offset + CTUCANFD_TXBUF_TSU, 0);
 
-      /* Pack bytes into aligned register writes and pad the final word. */
+      /* Pack bytes into aligned register writes and pad the final word.
+       * A classic frame carries at most 8 data bytes, also with DLC 9..15.
+       */
 
-      for (i = 0; i < frame->can_dlc; i += 4)
+      wirelen = MIN(frame->can_dlc, CAN_MAX_DLEN);
+      for (i = 0; i < wirelen; i += 4)
         {
           regval  = (uint32_t)frame->data[i];
-          regval |= (uint32_t)(i + 1 < frame->can_dlc ?
+          regval |= (uint32_t)(i + 1 < wirelen ?
                                frame->data[i + 1] : 0) << 8;
-          regval |= (uint32_t)(i + 2 < frame->can_dlc ?
+          regval |= (uint32_t)(i + 2 < wirelen ?
                                frame->data[i + 2] : 0) << 16;
-          regval |= (uint32_t)(i + 3 < frame->can_dlc ?
+          regval |= (uint32_t)(i + 3 < wirelen ?
                                frame->data[i + 3] : 0) << 24;
 
           ctucanfd_putreg(priv, offset + CTUCANFD_TXBUF_DATA + i, regval);
