@@ -163,7 +163,7 @@ void board_late_initialize(void)
     }
 #endif
 
-#ifdef CONFIG_TIMER
+#if defined(CONFIG_TIMER) && defined(CONFIG_STM32_TIM1)
   /* Initialize and register the timer driver */
 
   ret = stm32_timer_initialize("/dev/timer0", 1);
