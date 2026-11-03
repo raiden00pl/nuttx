@@ -427,7 +427,7 @@ int stm32_bringup(void)
     }
 #endif
 
-#ifdef CONFIG_TIMER
+#if defined(CONFIG_TIMER) && defined(CONFIG_STM32_TIM)
   /* Initialize TIMER and register the TIMER device. */
 
   ret = stm32_timer_driver_setup("/dev/timer0", CONFIG_STM32F4DISCO_TIMER);
