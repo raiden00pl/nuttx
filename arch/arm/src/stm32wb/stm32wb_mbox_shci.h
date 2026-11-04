@@ -43,10 +43,6 @@
 
 #define STM32_SHCI_ASYNC_EVT_C2RDY        0x9200
 
-/* SHCI system command acknowledgement events */
-
-#define STM32_SHCI_ACK_EVT_C2RDY          0x05
-
 /* SHCI command opcodes *****************************************************/
 
 #define STM32_SHCI_OGF                    0x3f

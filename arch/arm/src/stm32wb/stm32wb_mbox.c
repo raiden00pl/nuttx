@@ -595,11 +595,11 @@ static void stm32_mbox_acksyscmd(void)
 {
   struct stm32_mbox_evt_s *evt;
 
-  /* System command ACK response is placed at the same address as the
-   * processed command but without a list header.
+  /* System command response is placed at the start of the command buffer,
+   * without a list header.
    */
 
-  evt = (struct stm32_mbox_evt_s *)(&g_syscmd_channel.cmd_buf);
+  evt = (struct stm32_mbox_evt_s *)g_syscmd_channel.cmd_buf;
   evt->type = STM32_MBOX_SYSACK;
 
   receive_evt_handler(evt);

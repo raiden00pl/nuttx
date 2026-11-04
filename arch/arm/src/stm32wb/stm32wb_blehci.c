@@ -265,19 +265,14 @@ static int stm32_blehci_rxevt(struct stm32_mbox_evt_s *evt)
 
       case STM32_MBOX_SYSACK:
 
-        /* CPU2 Ready is the only expected response */
+        /* BLE init is the only system command sent */
 
-        DEBUGASSERT(evt->evt_hdr.evt == STM32_SHCI_ACK_EVT_C2RDY);
+        wlinfo("BLE init response\n");
 
-        if (evt->evt_hdr.evt == STM32_SHCI_ACK_EVT_C2RDY)
-          {
-            wlinfo("system command ACK response");
+        /* Make driver initialisation in low priority work queue */
 
-            /* Make driver initialisation in low priority work queue */
-
-            work_queue(LPWORK, &g_drv_init_work,
-                       stm32_blehci_drvinitworker, NULL, 0);
-          }
+        work_queue(LPWORK, &g_drv_init_work,
+                   stm32_blehci_drvinitworker, NULL, 0);
         break;
 
       default:
