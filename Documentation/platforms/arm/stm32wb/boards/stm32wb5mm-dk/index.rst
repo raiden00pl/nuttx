@@ -26,6 +26,7 @@ The board port supports the following on-board and expansion peripherals:
 * SPI2 on the STMod+ connector
 * RTC and timer lower halves
 * Bluetooth through the STM32WB mailbox and NimBLE
+* IEEE 802.15.4 MAC through the STM32WB mailbox
 
 The VL53L0CX time-of-flight sensor at address ``0x29``, ISM330DHCX motion
 sensor at address ``0x6b``, and STTS22H temperature sensor at address
@@ -79,6 +80,15 @@ the example::
   ifup bnep0...OK
   nsh> nimble
   advertise
+
+ieee802154_mac
+--------------
+
+Provides the IEEE 802.15.4 MAC character device ``/dev/ieee0`` and the
+``i8`` tool.  The MAC runs on CPU2 and needs the MAC coprocessor firmware
+``Projects/STM32WB_Copro_Wireless_Binaries/STM32WB5x/stm32wb5x_Mac_802_15_4_fw.bin``
+instead of the BLE firmware.  STM32CubeWB lists ``0x080e1000`` as the
+installation address of version 1.24.0 on the 1 MiB STM32WB55VG.
 
 Programming
 ===========
