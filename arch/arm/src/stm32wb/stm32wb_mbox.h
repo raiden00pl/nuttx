@@ -31,8 +31,6 @@
 
 #include <stdint.h>
 
-#include <nuttx/wireless/bluetooth/bt_hci.h>
-
 #include "stm32wb_mbox_list.h"
 #include "stm32wb_mbox_shci.h"
 
@@ -75,6 +73,26 @@
  * Public Types
  ****************************************************************************/
 
+/* Mailbox packet headers */
+
+begin_packed_struct struct stm32_mbox_evt_hdr_s
+{
+  uint8_t                       evt;
+  uint8_t                       len;
+} end_packed_struct;
+
+begin_packed_struct struct stm32_mbox_cmd_hdr_s
+{
+  uint16_t                      opcode;
+  uint8_t                       param_len;
+} end_packed_struct;
+
+begin_packed_struct struct stm32_mbox_acl_hdr_s
+{
+  uint16_t                      handle;
+  uint16_t                      len;
+} end_packed_struct;
+
 /* Mailbox data transfer packets */
 
 begin_packed_struct struct stm32_mbox_evt_s
@@ -82,8 +100,8 @@ begin_packed_struct struct stm32_mbox_evt_s
   uint8_t                       type;
   union
     {
-      struct bt_hci_evt_hdr_s   evt_hdr;
-      struct bt_hci_acl_hdr_s   acl_hdr;
+      struct stm32_mbox_evt_hdr_s evt_hdr;
+      struct stm32_mbox_acl_hdr_s acl_hdr;
     };
 } end_packed_struct;
 
@@ -93,8 +111,8 @@ begin_packed_struct struct stm32_mbox_cmd_s
   uint8_t                       type;
   union
   {
-    struct bt_hci_cmd_hdr_s     cmd_hdr;
-    struct bt_hci_acl_hdr_s     acl_hdr;
+    struct stm32_mbox_cmd_hdr_s cmd_hdr;
+    struct stm32_mbox_acl_hdr_s acl_hdr;
   };
 } end_packed_struct;
 

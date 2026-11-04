@@ -792,11 +792,11 @@ int stm32_mbox_bleacl(void *data, size_t len)
 
 void stm32_mbox_bleinit(struct stm32_shci_ble_init_cfg_s *params)
 {
-  struct bt_hci_cmd_hdr_s *cmd;
+  struct stm32_mbox_cmd_hdr_s *cmd;
 
   /* Just borrow a temporary free buffer for command data */
 
-  cmd = (struct bt_hci_cmd_hdr_s *)stm32_mbox_shared.sys_spare_buffer;
+  cmd = (struct stm32_mbox_cmd_hdr_s *)stm32_mbox_shared.sys_spare_buffer;
 
   /* Prepare command data */
 
