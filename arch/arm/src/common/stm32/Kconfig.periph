@@ -307,6 +307,15 @@ menuconfig STM32_BLE
 	---help---
 		Enable BLE support.
 
+config STM32_IEEE802154
+	bool "IEEE 802.15.4 MAC"
+	depends on STM32_HAVE_IEEE802154 && WIRELESS_IEEE802154 && !STM32_BLE
+	default n
+	select STM32_MBOX
+	---help---
+		Enable the IEEE 802.15.4 MAC provided by the CPU2 MAC 802.15.4
+		firmware.
+
 # CACHE peripherals
 
 config STM32_ICACHE

@@ -219,3 +219,15 @@ config STM32_MBOX_RX_EVT_QUEUE_LEN
 	default 5
 
 endif # STM32_MBOX
+
+if STM32_IEEE802154
+
+config STM32_IEEE802154_NTXBUF
+	int "Number of pending MSDUs"
+	default 4
+	range 1 16
+	---help---
+		MSDUs passed to CPU2 stay in shared memory until their data
+		confirm.  This is the number of such transmissions in progress.
+
+endif # STM32_IEEE802154

@@ -29,6 +29,9 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/arch.h>
+#include <nuttx/clock.h>
+#include <nuttx/mutex.h>
+#include <nuttx/semaphore.h>
 #include <nuttx/wqueue.h>
 
 #include "arm_internal.h"
@@ -56,6 +59,8 @@
 #define stm32_mbox_sys_table        (stm32_mbox_shared.sys_table)
 #define stm32_mbox_mm_table         (stm32_mbox_shared.mm_table)
 #define stm32_mbox_ble_table        (stm32_mbox_shared.ble_table)
+#define stm32_mbox_mac_table        (stm32_mbox_shared.mac_table)
+#define stm32_mbox_traces_table     (stm32_mbox_shared.traces_table)
 
 /* Mailbox buffer sizes */
 
@@ -65,6 +70,14 @@
 
 #define STM32_MBOX_RX_BUF_SIZE \
   (CONFIG_STM32_MBOX_RX_EVT_QUEUE_LEN * STM32_MBOX_CMDPKT_BUF_SIZE)
+
+#define STM32_MBOX_MACDATA_SIZE \
+  (CONFIG_STM32_IEEE802154_NTXBUF * STM32_MBOX_MACMSDU_SIZE + \
+   STM32_MBOX_MACATTR_SIZE)
+
+/* MAC command response timeout */
+
+#define STM32_MBOX_MACCMD_TIMEOUT   MSEC2TICK(1000)
 
 /****************************************************************************
  * Private Types
@@ -113,6 +126,18 @@ begin_packed_struct struct stm32_mbox_sys_table_s
   void      *evt_queue;
 } end_packed_struct;
 
+begin_packed_struct struct stm32_mbox_traces_table_s
+{
+  void      *traces_queue;
+} end_packed_struct;
+
+begin_packed_struct struct stm32_mbox_mac_table_s
+{
+  void      *cmdrsp_buffer;
+  void      *notack_buffer;
+  void      *evt_queue;
+} end_packed_struct;
+
 begin_packed_struct struct stm32_mbox_mem_manager_table_s
 {
   void      *ble_spare_buffer;
@@ -131,8 +156,8 @@ begin_packed_struct struct stm32_mbox_ref_table_s
   void                                      *thread_table;
   struct stm32_mbox_sys_table_s           *sys_table;
   struct stm32_mbox_mem_manager_table_s   *mm_table;
-  void                                      *traces_table;
-  void                                      *mac_802_15_4_table;
+  struct stm32_mbox_traces_table_s        *traces_table;
+  struct stm32_mbox_mac_table_s           *mac_802_15_4_table;
   void                                      *zigbee_table;
   void                                      *ble_lld_test_table;
   void                                      *ble_lld_table;
@@ -148,12 +173,19 @@ struct stm32_mbox_shared_buffer_s
   aligned_data(4) struct stm32_mbox_ble_table_s         ble_table;
   aligned_data(4) struct stm32_mbox_sys_table_s         sys_table;
   aligned_data(4) struct stm32_mbox_mem_manager_table_s mm_table;
+#ifdef CONFIG_STM32_IEEE802154
+  aligned_data(4) struct stm32_mbox_mac_table_s         mac_table;
+  aligned_data(4) struct stm32_mbox_traces_table_s      traces_table;
+#endif
 
   aligned_data(4) stm32_mbox_list_t  evtfree_buffer;
 #ifdef CONFIG_STM32_BLE
   aligned_data(4) stm32_mbox_list_t  ble_evt_queue;
 #endif
   aligned_data(4) stm32_mbox_list_t  sys_evt_queue;
+#ifdef CONFIG_STM32_IEEE802154
+  aligned_data(4) stm32_mbox_list_t  traces_evt_queue;
+#endif
 
 #ifdef CONFIG_STM32_BLE
   aligned_data(4) uint8_t ble_cs_buffer[STM32_MBOX_CS_BUF_SIZE];
@@ -165,6 +197,11 @@ struct stm32_mbox_shared_buffer_s
   aligned_data(4) uint8_t ble_spare_buffer[STM32_MBOX_CMDPKT_BUF_SIZE];
   aligned_data(4) uint8_t ble_cmd_buffer[STM32_MBOX_CMDPKT_BUF_SIZE];
   aligned_data(4) uint8_t ble_acl_buffer[STM32_MBOX_ACLPKT_BUF_SIZE];
+#endif
+#ifdef CONFIG_STM32_IEEE802154
+  aligned_data(4) uint8_t mac_cmdrsp_buffer[STM32_MBOX_CMDPKT_BUF_SIZE];
+  aligned_data(4) uint8_t mac_notack_buffer[STM32_MBOX_CMDPKT_BUF_SIZE];
+  aligned_data(4) uint8_t mac_data[STM32_MBOX_MACDATA_SIZE];
 #endif
 };
 
@@ -191,6 +228,10 @@ static void stm32_mbox_txworker(void *arg);
 static void stm32_mbox_eventfree(stm32_mbox_list_t *evt);
 static void stm32_mbox_acksyscmd(void);
 
+#ifdef CONFIG_STM32_IEEE802154
+static void stm32_mbox_macworker(void *arg);
+#endif
+
 static int stm32_mbox_txdata(struct stm32_mbox_channel_s *chan,
                                uint8_t type, void *data, size_t len);
 static bool stm32_mbox_txnext(struct stm32_mbox_channel_s *chan);
@@ -215,6 +256,13 @@ static struct stm32_mbox_channel_s g_bleacl_channel;
 #endif
 
 static stm32_mbox_evt_handler_t receive_evt_handler;
+
+#ifdef CONFIG_STM32_IEEE802154
+static struct work_s g_mac_ntf_work;
+static stm32_mbox_mac_handler_t g_mac_handler;
+static mutex_t g_maccmd_lock = NXMUTEX_INITIALIZER;
+static sem_t g_maccmd_sem = SEM_INITIALIZER(0);
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -253,6 +301,31 @@ static void stm32_ipcc_rxoisr(int irq, uint32_t *regs, void *arg)
                                 &g_rx_evt_queue);
 
       clrmask |= IPCC_C1SCR_CLR_BIT(STM32_MBOX_BLEEVT_CHANNEL);
+    }
+#endif
+
+#ifdef CONFIG_STM32_IEEE802154
+
+  /* Pull trace events, they are only released */
+
+  if (stm32_ipcc_rxactive(STM32_MBOX_TRACES_CHANNEL))
+    {
+      stm32_mbox_list_moveall(&stm32_mbox_shared.traces_evt_queue,
+                                &g_rx_evt_queue);
+
+      clrmask |= IPCC_C1SCR_CLR_BIT(STM32_MBOX_TRACES_CHANNEL);
+    }
+
+  /* The MAC notification buffer is owned by CPU1 until acknowledged, keep
+   * the channel occupied and masked until the worker is done with it.
+   */
+
+  if (stm32_ipcc_rxactive(STM32_MBOX_MACNTF_CHANNEL) &&
+      !(getreg32(STM32_IPCC_C1MR) &
+        IPCC_C1MR_OM_BIT(STM32_MBOX_MACNTF_CHANNEL)))
+    {
+      stm32_ipcc_maskrxo(STM32_MBOX_MACNTF_CHANNEL);
+      work_queue(HPWORK, &g_mac_ntf_work, stm32_mbox_macworker, NULL, 0);
     }
 #endif
 
@@ -322,6 +395,15 @@ static void stm32_ipcc_txfisr(int irq, uint32_t *regs, void *arg)
 
           g_syscmd_channel.ack_ready = true;
         }
+
+#ifdef CONFIG_STM32_IEEE802154
+      /* MAC command response is ready in the command buffer */
+
+      if (txfsrc & IPCC_C1MR_FM_BIT(STM32_MBOX_MACCMD_CHANNEL))
+        {
+          nxsem_post(&g_maccmd_sem);
+        }
+#endif
 
       /* Continue command processing in a work queue */
 
@@ -605,6 +687,33 @@ static void stm32_mbox_acksyscmd(void)
   receive_evt_handler(evt);
 }
 
+#ifdef CONFIG_STM32_IEEE802154
+/****************************************************************************
+ * Name: stm32_mbox_macworker
+ *
+ * Description:
+ *   Pass a MAC notification to the handler and acknowledge it to CPU2.
+ *
+ ****************************************************************************/
+
+static void stm32_mbox_macworker(void *arg)
+{
+  struct stm32_mbox_cmd_s *pkt;
+  struct stm32_mbox_evt_s *evt;
+
+  pkt = (struct stm32_mbox_cmd_s *)stm32_mbox_shared.mac_notack_buffer;
+  evt = (struct stm32_mbox_evt_s *)&pkt->type;
+
+  g_mac_handler((const uint8_t *)(&evt->evt_hdr + 1), evt->evt_hdr.len);
+
+  /* Acknowledge, the buffer returns to CPU2 */
+
+  pkt->type = STM32_MBOX_MACACK;
+  putreg32(IPCC_C1SCR_CLR_BIT(STM32_MBOX_MACNTF_CHANNEL), STM32_IPCC_C1SCR);
+  stm32_ipcc_unmaskrxo(STM32_MBOX_MACNTF_CHANNEL);
+}
+#endif
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -636,6 +745,15 @@ void stm32_mboxinitialize(stm32_mbox_evt_handler_t evt_handler)
   stm32_mbox_ref_table.ble_table      = &stm32_mbox_ble_table;
   stm32_mbox_ref_table.sys_table      = &stm32_mbox_sys_table;
   stm32_mbox_ref_table.mm_table       = &stm32_mbox_mm_table;
+
+#ifdef CONFIG_STM32_IEEE802154
+  /* The MAC firmware does not answer MAC init without a traces table */
+
+  stm32_mbox_list_initialize(&stm32_mbox_shared.traces_evt_queue);
+  stm32_mbox_traces_table.traces_queue = &stm32_mbox_shared
+                                           .traces_evt_queue;
+  stm32_mbox_ref_table.traces_table = &stm32_mbox_traces_table;
+#endif
 
   stm32_mbox_sys_table.cmd_buffer = &stm32_mbox_shared.sys_cmd_buffer;
   stm32_mbox_sys_table.evt_queue  = &stm32_mbox_shared.sys_evt_queue;
@@ -731,6 +849,10 @@ void stm32_mboxenable(void)
 
   stm32_ipcc_unmaskrxo(STM32_MBOX_SYSEVT_CHANNEL);
 
+#ifdef CONFIG_STM32_IEEE802154
+  stm32_ipcc_unmaskrxo(STM32_MBOX_TRACES_CHANNEL);
+#endif
+
   /* Enable IPCC hardware and boot up CPU2 */
 
   stm32_ipccenable();
@@ -813,3 +935,124 @@ void stm32_mbox_bleinit(struct stm32_shci_ble_init_cfg_s *params)
   stm32_ipcc_unmaskrxo(STM32_MBOX_BLEEVT_CHANNEL);
 }
 #endif /* CONFIG_STM32_BLE */
+
+#ifdef CONFIG_STM32_IEEE802154
+/****************************************************************************
+ * Name: stm32_mbox_macinit
+ *
+ * Description:
+ *   Initialize the MAC 802.15.4 channel and start the CPU2 MAC.  Each
+ *   notification is passed to the handler from the high priority work
+ *   queue and acknowledged once the handler returns.
+ *
+ ****************************************************************************/
+
+void stm32_mbox_macinit(stm32_mbox_mac_handler_t handler)
+{
+  struct stm32_mbox_cmd_hdr_s *cmd;
+
+  g_mac_handler = handler;
+
+  stm32_mbox_mac_table.cmdrsp_buffer = stm32_mbox_shared.mac_cmdrsp_buffer;
+  stm32_mbox_mac_table.notack_buffer = stm32_mbox_shared.mac_notack_buffer;
+  stm32_mbox_ref_table.mac_802_15_4_table = &stm32_mbox_mac_table;
+
+  /* Unmask MAC notification channel RXO interrupt */
+
+  stm32_ipcc_unmaskrxo(STM32_MBOX_MACNTF_CHANNEL);
+
+  /* Send MAC init command to CPU2 */
+
+  cmd = (struct stm32_mbox_cmd_hdr_s *)stm32_mbox_shared.sys_spare_buffer;
+  cmd->opcode = STM32_SHCI_MAC_802154_INIT;
+  cmd->param_len = 0;
+
+  stm32_mbox_syscmd(cmd, sizeof(*cmd));
+}
+
+/****************************************************************************
+ * Name: stm32_mbox_maccmd
+ *
+ * Description:
+ *   Send a command over the MAC 802.15.4 channel and wait for the CPU2
+ *   response.  The response status is returned in status.
+ *
+ ****************************************************************************/
+
+int stm32_mbox_maccmd(uint16_t opcode, const void *param, size_t len,
+                      uint8_t *status)
+{
+  struct stm32_mbox_cmd_s *pkt;
+  struct stm32_mbox_evt_s *evt;
+  int ret;
+
+  if (len > UINT8_MAX)
+    {
+      return -E2BIG;
+    }
+
+  ret = nxmutex_lock(&g_maccmd_lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  /* A command that timed out may still be processed by CPU2 */
+
+  if (stm32_ipcc_txactive(STM32_MBOX_MACCMD_CHANNEL))
+    {
+      ret = -EBUSY;
+      goto errout;
+    }
+
+  while (nxsem_trywait(&g_maccmd_sem) == OK)
+    {
+    }
+
+  pkt = (struct stm32_mbox_cmd_s *)stm32_mbox_shared.mac_cmdrsp_buffer;
+  pkt->type = STM32_MBOX_MACCMD;
+  pkt->cmd_hdr.opcode = opcode;
+  pkt->cmd_hdr.param_len = len;
+  memcpy(&pkt->cmd_hdr + 1, param, len);
+
+  stm32_ipcc_settxactive(STM32_MBOX_MACCMD_CHANNEL);
+  stm32_ipcc_unmasktxf(STM32_MBOX_MACCMD_CHANNEL);
+
+  ret = nxsem_tickwait_uninterruptible(&g_maccmd_sem,
+                                       STM32_MBOX_MACCMD_TIMEOUT);
+  if (ret < 0)
+    {
+      stm32_ipcc_masktxf(STM32_MBOX_MACCMD_CHANNEL);
+      goto errout;
+    }
+
+  /* The response replaces the command, without changing the header */
+
+  evt = (struct stm32_mbox_evt_s *)&pkt->type;
+  if (evt->evt_hdr.len < 1)
+    {
+      ret = -EIO;
+      goto errout;
+    }
+
+  *status = *(uint8_t *)(&evt->evt_hdr + 1);
+
+errout:
+  nxmutex_unlock(&g_maccmd_lock);
+  return ret;
+}
+
+/****************************************************************************
+ * Name: stm32_mbox_macbuf
+ *
+ * Description:
+ *   Return the shared memory buffer for data referenced by MAC commands.
+ *
+ ****************************************************************************/
+
+uint8_t *stm32_mbox_macbuf(size_t *size)
+{
+  *size = sizeof(stm32_mbox_shared.mac_data);
+  return stm32_mbox_shared.mac_data;
+}
+#endif /* CONFIG_STM32_IEEE802154 */

@@ -44,7 +44,10 @@
 #define STM32_MBOX_BLECMD_CHANNEL       1
 #define STM32_MBOX_SYSEVT_CHANNEL       2
 #define STM32_MBOX_SYSCMD_CHANNEL       2
+#define STM32_MBOX_MACCMD_CHANNEL       3
+#define STM32_MBOX_MACNTF_CHANNEL       3
 #define STM32_MBOX_EVT_RELEASE_CHANNEL  4
+#define STM32_MBOX_TRACES_CHANNEL       4
 #define STM32_MBOX_BLEACL_CHANNEL       6
 
 /* Mailbox packet types */
@@ -52,6 +55,8 @@
 #define STM32_MBOX_HCICMD               0x01
 #define STM32_MBOX_HCIACL               0x02
 #define STM32_MBOX_HCIEVT               0x04
+#define STM32_MBOX_MACCMD               0x08
+#define STM32_MBOX_MACACK               0x0d
 #define STM32_MBOX_SYSCMD               0x10
 #define STM32_MBOX_SYSEVT               0x12
 #define STM32_MBOX_SYSACK               0xe0
@@ -62,6 +67,13 @@
 #define STM32_MBOX_C2_MEM_BLOCK_SZ      32
 
 #define DIV_UP(a, b)    (((a) + (b) - 1) / (b))
+
+/* Shared data referenced by MAC commands: one buffer per pending MSDU and
+ * one for the attribute value of a set request.
+ */
+
+#define STM32_MBOX_MACMSDU_SIZE         128
+#define STM32_MBOX_MACATTR_SIZE         64
 
 #define STM32_MBOX_DEFAULT_BLE_PREP_WRITE_NUM(max_mtu) \
   (DIV_UP((max_mtu), STM32_MBOX_BLE_ATT_DEFAULT_MTU - 5) * 2)
@@ -119,6 +131,11 @@ begin_packed_struct struct stm32_mbox_cmd_s
 /* Mailbox receive event handler type */
 
 typedef int (*stm32_mbox_evt_handler_t)(struct stm32_mbox_evt_s *);
+
+/* Mailbox MAC notification handler type */
+
+typedef void (*stm32_mbox_mac_handler_t)(const uint8_t *payload,
+                                         size_t len);
 
 /****************************************************************************
  * Public Function Prototypes
@@ -190,5 +207,41 @@ int stm32_mbox_bleacl(void *data, size_t len);
  ****************************************************************************/
 
 void stm32_mbox_bleinit(struct stm32_shci_ble_init_cfg_s *params);
+
+#ifdef CONFIG_STM32_IEEE802154
+/****************************************************************************
+ * Name: stm32_mbox_macinit
+ *
+ * Description:
+ *   Initialize the MAC 802.15.4 channel and start the CPU2 MAC.  Each
+ *   notification is passed to the handler from the high priority work
+ *   queue and acknowledged once the handler returns.
+ *
+ ****************************************************************************/
+
+void stm32_mbox_macinit(stm32_mbox_mac_handler_t handler);
+
+/****************************************************************************
+ * Name: stm32_mbox_maccmd
+ *
+ * Description:
+ *   Send a command over the MAC 802.15.4 channel and wait for the CPU2
+ *   response.  The response status is returned in status.
+ *
+ ****************************************************************************/
+
+int stm32_mbox_maccmd(uint16_t opcode, const void *param, size_t len,
+                      uint8_t *status);
+
+/****************************************************************************
+ * Name: stm32_mbox_macbuf
+ *
+ * Description:
+ *   Return the shared memory buffer for data referenced by MAC commands.
+ *
+ ****************************************************************************/
+
+uint8_t *stm32_mbox_macbuf(size_t *size);
+#endif
 
 #endif /* __ARCH_ARM_SRC_STM32WB_STM32WB_MBOX_H */

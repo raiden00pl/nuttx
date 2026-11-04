@@ -123,6 +123,11 @@ config STM32_HAVE_ADC1
 config STM32_HAVE_BLE
 	bool
 
+# IEEE 802.15.4 capabilities
+
+config STM32_HAVE_IEEE802154
+	bool
+
 # CACHE capabilities
 
 config STM32_HAVE_DCACHE1
