@@ -70,9 +70,17 @@ config IEEE802154_PRIMITIVE_IRQRESERVE
 		because there are no interrupt level allocations performed by the
 		current IEEE 802.15.4 MAC code.
 
+config IEEE802154_HWMAC
+	bool
+	---help---
+		Selected by a driver that implements the MAC interface
+		(nuttx/wireless/ieee802154/mac802154.h) itself, for radios with
+		the MAC in hardware or in a co-processor firmware.
+
 config IEEE802154_MAC
 	bool "Software MAC layer"
 	default n
+	depends on !IEEE802154_HWMAC
 	---help---
 		There are two types of IEEE 802.15.4 radios supported. Those that provide
 		all MAC functionality equivalent to the MAC802154 software implementation,
@@ -111,6 +119,10 @@ config MAC802154_SFEVENT_VERBOSE
 	depends on DEBUG_WIRELESS_INFO
 	---help---
 		Enable verbose logging of superframe events Default: false
+
+endif # IEEE802154_MAC
+
+if IEEE802154_MAC || IEEE802154_HWMAC
 
 config IEEE802154_MACDEV
 	bool "Character driver for IEEE 802.15.4 MAC layer"
@@ -205,7 +217,7 @@ config IEEE802154_NETDEV_DEFAULT_PREFIX_3
 		Fourth section of IPv6 Prefix
 
 endif # IEEE802154_NETDEV
-endif # IEEE802154_MACDEV
+endif # IEEE802154_MAC || IEEE802154_HWMAC
 
 config IEEE802154_LOOPBACK
 	bool "IEEE802154 6LoWPAN Loopback"

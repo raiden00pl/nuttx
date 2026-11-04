@@ -36,7 +36,6 @@ if(CONFIG_WIRELESS_IEEE802154)
       mac802154_get_mhrlen.c
       mac802154_getset.c
       mac802154_gts.c
-      mac802154_ioctl.c
       mac802154_orphan.c
       mac802154_poll.c
       mac802154_purge.c
@@ -45,6 +44,10 @@ if(CONFIG_WIRELESS_IEEE802154)
       mac802154_scan.c
       mac802154_start.c
       mac802154_sync.c)
+  endif()
+
+  if(CONFIG_IEEE802154_MAC OR CONFIG_IEEE802154_HWMAC)
+    list(APPEND SRCS mac802154_ioctl.c)
 
     # Include wireless devices build support
 
