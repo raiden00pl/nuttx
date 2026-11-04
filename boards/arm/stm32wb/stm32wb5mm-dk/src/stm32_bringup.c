@@ -68,6 +68,11 @@
 #  include "stm32wb_blehci.h"
 #endif
 
+#ifdef CONFIG_STM32_IEEE802154
+#  include <nuttx/wireless/ieee802154/ieee802154_mac.h>
+#  include "stm32wb_ieee802154.h"
+#endif
+
 #include "stm32wb5mm-dk.h"
 
 /****************************************************************************
@@ -108,6 +113,9 @@ int stm32_bringup(void)
 #ifdef CONFIG_MTD_S25FL1
   struct qspi_dev_s *qspi;
   struct mtd_dev_s *mtd;
+#endif
+#ifdef CONFIG_STM32_IEEE802154
+  MACHANDLE mac;
 #endif
   int result = OK;
   int ret;
@@ -215,6 +223,27 @@ int stm32_bringup(void)
 
 #ifdef CONFIG_STM32_BLE
   stm32_blehci_initialize();
+#endif
+
+#ifdef CONFIG_STM32_IEEE802154
+  mac = stm32_ieee802154_initialize();
+  if (mac == NULL)
+    {
+      ret = -ENODEV;
+      BRINGUP_CHECK(ret, "starting the IEEE 802.15.4 MAC");
+    }
+  else
+    {
+#  ifdef CONFIG_IEEE802154_MACDEV
+      ret = mac802154dev_register(mac, 0);
+      BRINGUP_CHECK(ret, "registering /dev/ieee0");
+#  endif
+
+#  ifdef CONFIG_IEEE802154_NETDEV
+      ret = mac802154netdev_register(mac);
+      BRINGUP_CHECK(ret, "registering wpan0");
+#  endif
+    }
 #endif
 
   UNUSED(ret);
