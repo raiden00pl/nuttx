@@ -36,7 +36,7 @@
 #include <nuttx/mm/iob.h>
 #include <nuttx/wireless/ieee802154/ieee802154_mac.h>
 
-#include "mac802154.h"
+#include <nuttx/wireless/ieee802154/mac802154.h>
 
 /****************************************************************************
  * Pre-processor Definitions

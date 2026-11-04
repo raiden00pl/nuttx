@@ -49,7 +49,7 @@
 #include <nuttx/net/sixlowpan.h>
 #include <nuttx/wireless/ieee802154/ieee802154_mac.h>
 
-#include "mac802154.h"
+#include <nuttx/wireless/ieee802154/mac802154.h>
 
 #if defined(CONFIG_NET_6LOWPAN) || defined(CONFIG_NET_IEEE802154)
 

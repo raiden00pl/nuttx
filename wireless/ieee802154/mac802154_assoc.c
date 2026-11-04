@@ -35,7 +35,7 @@
 #include <nuttx/wqueue.h>
 #include <nuttx/mm/iob.h>
 
-#include "mac802154.h"
+#include <nuttx/wireless/ieee802154/mac802154.h>
 #include "mac802154_internal.h"
 #include "mac802154_assoc.h"
 

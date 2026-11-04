@@ -1,5 +1,5 @@
 /****************************************************************************
- * wireless/ieee802154/mac802154.h
+ * include/nuttx/wireless/ieee802154/mac802154.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,8 +20,8 @@
  *
  ****************************************************************************/
 
-#ifndef __WIRELESS_IEEE802154__MAC802154_H
-#define __WIRELESS_IEEE802154__MAC802154_H
+#ifndef __INCLUDE_NUTTX_WIRELESS_IEEE802154_MAC802154_H
+#define __INCLUDE_NUTTX_WIRELESS_IEEE802154_MAC802154_H
 
 /****************************************************************************
  * Included Files
@@ -356,4 +356,4 @@ int mac802154_resp_orphan(MACHANDLE mac,
 }
 #endif
 
-#endif /* __WIRELESS_IEEE802154__MAC802154_H */
+#endif /* __INCLUDE_NUTTX_WIRELESS_IEEE802154_MAC802154_H */
