@@ -88,6 +88,10 @@ if(CONFIG_STM32_BLE)
   list(APPEND SRCS stm32wb_blehci.c)
 endif()
 
+if(CONFIG_STM32_IEEE802154)
+  list(APPEND SRCS stm32wb_ieee802154.c)
+endif()
+
 if(CONFIG_DEBUG_FEATURES)
   list(APPEND SRCS stm32wb_dumpgpio.c)
 endif()

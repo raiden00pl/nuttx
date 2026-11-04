@@ -90,6 +90,10 @@ ifeq ($(CONFIG_STM32_BLE),y)
 CHIP_CSRCS += stm32wb_blehci.c
 endif
 
+ifeq ($(CONFIG_STM32_IEEE802154),y)
+CHIP_CSRCS += stm32wb_ieee802154.c
+endif
+
 ifeq ($(CONFIG_DEBUG_FEATURES),y)
 CHIP_CSRCS += stm32wb_dumpgpio.c
 endif

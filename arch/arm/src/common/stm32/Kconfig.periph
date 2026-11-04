@@ -312,6 +312,9 @@ config STM32_IEEE802154
 	depends on STM32_HAVE_IEEE802154 && WIRELESS_IEEE802154 && !STM32_BLE
 	default n
 	select STM32_MBOX
+	select IEEE802154_HWMAC
+	select SCHED_HPWORK
+	select SCHED_LPWORK
 	---help---
 		Enable the IEEE 802.15.4 MAC provided by the CPU2 MAC 802.15.4
 		firmware.
