@@ -2035,7 +2035,7 @@ static int qspi_command(struct qspi_dev_s *dev,
        * info
        */
 
-      qspi_ccrconfig(priv, &xctn, CCR_FMODE_INDRD);
+      qspi_ccrconfig(priv, &xctn, CCR_FMODE_INDWR);
     }
 
   /* Wait for the interrupt routine to finish it's magic */
@@ -2056,8 +2056,9 @@ static int qspi_command(struct qspi_dev_s *dev,
   /* Set up the Communications Configuration Register as per command info */
 
   qspi_ccrconfig(priv, &xctn,
-                 QSPICMD_ISWRITE(cmdinfo->flags) ? CCR_FMODE_INDWR
-                                                 : CCR_FMODE_INDRD);
+                 QSPICMD_ISDATA(cmdinfo->flags) &&
+                 !QSPICMD_ISWRITE(cmdinfo->flags) ? CCR_FMODE_INDRD
+                                                  : CCR_FMODE_INDWR);
 
   /* That may be it, unless there is also data to transfer */
 
