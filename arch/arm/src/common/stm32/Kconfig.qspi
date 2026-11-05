@@ -3,30 +3,6 @@
 #
 
 choice
-	prompt "DMA Channel"
-	default STM32_QSPI_DMA_CHAN_1_5
-	depends on ARCH_CHIP_STM32L4
-	---help---
-		You can choose between two DMA channels for use with QSPI:
-		either DMA1 channel 5, or DMA2 channel 7.
-		If you only see one choice here, it is probably because
-		you have not also enabled the associated DMA controller.
-
-config STM32_QSPI_DMA_CHAN_1_5
-	bool "DMA1 Channel 5"
-	depends on STM32_DMA1 && !STM32_DMAMUX
-	---help---
-		Use DMA1 channel 5 for QSPI.
-
-config STM32_QSPI_DMA_CHAN_2_7
-	bool "DMA2 Channel 7"
-	depends on STM32_DMA2 && !STM32_DMAMUX
-	---help---
-		Use DMA2 channel 7 for QSPI.
-
-endchoice
-
-choice
 	prompt "Transfer technique"
 	default STM32_QSPI_DMA
 	---help---

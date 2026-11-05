@@ -92,13 +92,11 @@
 
 #ifdef CONFIG_STM32_QSPI_DMA
 
-#  if defined(CONFIG_STM32_QSPI_DMA_CHAN_1_5)
-#    define DMACHAN_QUADSPI  DMACHAN_QUADSPI_1
-#  elif defined(CONFIG_STM32_QSPI_DMA_CHAN_2_7)
-#    define DMACHAN_QUADSPI  DMACHAN_QUADSPI_2
-#  else
-#    error QSPI DMA channel must be specified via DMACHAN_QUADSPI in your board.h
+#  ifndef DMAMAP_QUADSPI
+#    error QSPI DMA channel must be specified via DMAMAP_QUADSPI in your board.h
 #  endif
+
+#  define DMACHAN_QUADSPI  DMAMAP_QUADSPI
 
 #  if defined(CONFIG_STM32_QSPI_DMAPRIORITY_LOW)
 #    define QSPI_DMA_PRIO  DMA_CCR_PRILO
