@@ -283,6 +283,10 @@ static void     qspi_dma_sampledone(struct stm32_qspidev_s *priv);
 #    define CONFIG_STM32_QSPI_DMATHRESHOLD 4
 #  endif
 
+/* Byte transfers, DMA_CNDTR holds a 16-bit count */
+
+#  define QSPI_DMA_MAXSIZE 0xffff
+
 #endif
 
 /* QSPI methods */
@@ -2212,6 +2216,7 @@ static int qspi_memory(struct qspi_dev_s *dev,
 
   if (priv->candma &&
       meminfo->buflen > CONFIG_STM32_QSPI_DMATHRESHOLD &&
+      meminfo->buflen <= QSPI_DMA_MAXSIZE &&
       IS_ALIGNED((uintptr_t)meminfo->buffer, 4) &&
       IS_ALIGNED(meminfo->buflen, 4))
     {
