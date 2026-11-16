@@ -743,14 +743,17 @@ static void netdev_console_poll(FAR struct pollfd_s *fds)
   if ((revents & POLLIN) != 0 && priv->rxint)
     {
       /* Do not pull here.  This callback runs inside the network RX
-       * path before the datagram is buffered to the socket read-ahead
-       * (the UDP layer dispatches poll notifications in the step that
-       * precedes read-ahead buffering), so a synchronous psock_recv()
-       * would read nothing and the datagram would stay stranded until
-       * the next one arrives.  Wake the reader instead; the serial read
-       * path pulls on demand in the reader thread, after the RX path has
-       * committed the data to the read-ahead buffer.
+       * path before the datagram is buffered to the socket read-ahead.
+       * Queue the RX work instead: its psock_recv() takes the connection
+       * lock, which the RX path holds until the datagram is buffered, so
+       * it sees the data even if no reader is waiting.  That lets the
+       * serial upper half see special characters such as Ctrl-C without a
+       * pending read().
        */
+
+      flags = uart_spinlock(dev, true);
+      netdev_console_request(priv, NETDEV_CONSOLE_RX);
+      uart_spinunlock(dev, true, flags);
 
       uart_datareceived(dev);
     }
