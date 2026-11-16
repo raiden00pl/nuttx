@@ -36,7 +36,8 @@
 #include <nuttx/poll.h>
 #include <netinet/in.h>
 
-#include <nuttx/signal.h>
+#include <nuttx/clock.h>
+#include <nuttx/wqueue.h>
 #include <nuttx/net/net.h>
 #include <nuttx/serial/serial.h>
 
@@ -46,6 +47,20 @@
 #    include <nuttx/can/isotp.h>
 #  endif
 #endif
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* Requests to the console work, see netdev_console_request() */
+
+#define NETDEV_CONSOLE_OPEN (1 << 0) /* Open the socket */
+#define NETDEV_CONSOLE_RX   (1 << 1) /* Receive into the RX buffer */
+#define NETDEV_CONSOLE_TX   (1 << 2) /* Send the TX DMA window */
+
+/* Delay before a failed send is retried, e.g. while the network is down */
+
+#define NETDEV_CONSOLE_RETRY SEC2TICK(1)
 
 /****************************************************************************
  * Private Types
@@ -59,7 +74,12 @@ struct netdev_consol_s
   uint16_t          rxdgram_len;
   uint8_t           rxdgram[CONFIG_CONSOLE_NETDEV_RXBUFSIZE];
   bool              rxint;
+  bool              sockopen; /* Socket open, used by the work only */
+  bool              busy;     /* The work is running */
+  bool              txretry;  /* A failed send is retried later */
+  uint8_t           pending;  /* NETDEV_CONSOLE_* requests */
   struct pollfd_s   fds;
+  struct work_s     work;
 };
 
 /****************************************************************************
@@ -87,6 +107,7 @@ static void netdev_console_dmasend(FAR struct uart_dev_s *dev);
 static void netdev_console_dmareceive(FAR struct uart_dev_s *dev);
 static void netdev_console_dmarxfree(FAR struct uart_dev_s *dev);
 static void netdev_console_dmatxavail(FAR struct uart_dev_s *dev);
+static void netdev_console_work(FAR void *arg);
 static void netdev_console_send(FAR struct uart_dev_s *dev, int ch);
 static void netdev_console_txint(FAR struct uart_dev_s *dev, bool enable);
 static bool netdev_console_txready(FAR struct uart_dev_s *dev);
@@ -193,7 +214,6 @@ static int netdev_console_can_init(FAR struct uart_dev_s *dev)
 #ifdef CONFIG_NET_CAN_CANFD
   struct can_isotp_ll_options  ll;
 #endif
-  struct can_isotp_options     opts;
   struct sockaddr_can          addr;
   int                          ret;
 
@@ -220,20 +240,6 @@ static int netdev_console_can_init(FAR struct uart_dev_s *dev)
     {
       psock_close(&priv->psock);
       nerr("ERROR: Failed to bind ISO-TP socket: %d\n", ret);
-      return ret;
-    }
-
-  /* Console write must be blocking */
-
-  memset(&opts, 0, sizeof(opts));
-  opts.flags = CAN_ISOTP_WAIT_TX_DONE;
-
-  ret = psock_setsockopt(&priv->psock, SOL_CAN_ISOTP, CAN_ISOTP_OPTS,
-                         &opts, sizeof(opts));
-  if (ret < 0)
-    {
-      psock_close(&priv->psock);
-      nerr("ERROR: Failed to configure ISO-TP socket: %d\n", ret);
       return ret;
     }
 
@@ -270,12 +276,33 @@ static void netdev_console_shutdown(FAR struct uart_dev_s *dev)
 }
 
 /****************************************************************************
- * Name: netdev_console_attach
+ * Name: netdev_console_request
+ *
+ * Description:
+ *   Request socket work.  Called with the serial lock held.  The work runs
+ *   one instance at a time: a request made while it runs is picked up by
+ *   the running instance before it ends.  Queueing replaces a delayed
+ *   retry, which then runs at once.
+ *
  ****************************************************************************/
 
-static int netdev_console_attach(FAR struct uart_dev_s *dev)
+static void netdev_console_request(FAR struct netdev_consol_s *priv,
+                                   uint8_t request)
 {
-  FAR struct netdev_consol_s *priv = (FAR struct netdev_consol_s *)dev;
+  priv->pending |= request;
+  if (!priv->busy)
+    {
+      work_queue(LPWORK, &priv->work, netdev_console_work, priv, 0);
+    }
+}
+
+/****************************************************************************
+ * Name: netdev_console_open
+ ****************************************************************************/
+
+static void netdev_console_open(FAR struct netdev_consol_s *priv)
+{
+  FAR struct uart_dev_s *dev = &priv->dev;
   int ret = -EINVAL;
 
   priv->rxdgram_off = 0;
@@ -293,38 +320,56 @@ static int netdev_console_attach(FAR struct uart_dev_s *dev)
 
   if (ret < 0)
     {
-      return ret;
+      return;
     }
 
-  /* Register the poll callback so that received data wakes us up on demand
-   * instead of polling the socket periodically from a work queue.
+  /* Register the poll callback so that received data and free send space
+   * wake us up on demand.  POLLOUT is set up here and then reported only
+   * while a send waits for space, see netdev_console_txsend().
    */
 
   priv->fds.arg    = priv;
-  priv->fds.events = POLLIN;
+  priv->fds.events = POLLIN | POLLOUT;
   priv->fds.cb     = netdev_console_poll;
   ret = psock_poll(&priv->psock, &priv->fds, true);
+  priv->fds.events = POLLIN;
   if (ret < 0)
     {
       psock_close(&priv->psock);
       nerr("ERROR: Failed to setup socket poll: %d\n", ret);
+      return;
     }
 
-  return ret;
+  priv->sockopen = true;
+}
+
+/****************************************************************************
+ * Name: netdev_console_attach
+ *
+ * Description:
+ *   Called with the serial lock held, so the socket is opened by the work.
+ *
+ ****************************************************************************/
+
+static int netdev_console_attach(FAR struct uart_dev_s *dev)
+{
+  netdev_console_request((FAR struct netdev_consol_s *)dev,
+                         NETDEV_CONSOLE_OPEN);
+  return OK;
 }
 
 /****************************************************************************
  * Name: netdev_console_detach
+ *
+ * Description:
+ *   The socket is kept open.  Closing it waits until the data already
+ *   queued is sent, which may need the work queue of the network driver,
+ *   and the work must not wait.
+ *
  ****************************************************************************/
 
 static void netdev_console_detach(FAR struct uart_dev_s *dev)
 {
-  FAR struct netdev_consol_s *priv = (FAR struct netdev_consol_s *)dev;
-
-  priv->rxdgram_off = 0;
-  priv->rxdgram_len = 0;
-  psock_poll(&priv->psock, &priv->fds, false);
-  psock_close(&priv->psock);
 }
 
 /****************************************************************************
@@ -351,75 +396,224 @@ static bool netdev_console_rxflowcontrol(FAR struct uart_dev_s *dev,
 #endif
 
 /****************************************************************************
+ * Name: netdev_console_txsend
+ *
+ * Description:
+ *   Send the TX DMA window set up by uart_xmitchars_dma() and complete the
+ *   transfer under the serial lock, as a DMA completion interrupt would do.
+ *   The send does not wait: on failure the window stays pending and the
+ *   send is retried after a delay.  If the socket has no space, it is
+ *   retried as soon as the socket reports POLLOUT.  A UDP socket reports
+ *   POLLOUT only from polls of the device that it sent through, so the
+ *   delay also covers a socket that has not sent yet.
+ *
+ * Returned Value:
+ *   True if the send failed and must be retried.
+ *
+ ****************************************************************************/
+
+static bool netdev_console_txsend(FAR struct netdev_consol_s *priv)
+{
+  FAR struct uart_dev_s *dev = &priv->dev;
+  irqstate_t             flags;
+  ssize_t                ret;
+
+  if (dev->dmatx.length == 0)
+    {
+      return false;
+    }
+
+  if (!priv->sockopen)
+    {
+      /* Without a socket the data cannot be sent, drop it */
+
+      ret = dev->dmatx.length;
+    }
+  else
+    {
+      /* Ask for POLLOUT before the send, so that space freed after the
+       * send failed is not missed.
+       */
+
+      priv->fds.events |= POLLOUT;
+      ret = psock_send(&priv->psock, dev->dmatx.buffer, dev->dmatx.length,
+                       MSG_DONTWAIT);
+      if (ret == -EAGAIN)
+        {
+          return true;
+        }
+
+      priv->fds.events &= ~POLLOUT;
+      if (ret < 0)
+        {
+          nerr("ERROR: Failed to send: %zd\n", ret);
+          return true;
+        }
+    }
+
+  flags = uart_spinlock(dev, true);
+  dev->dmatx.nbytes = ret;
+  uart_xmitchars_done(dev);
+
+  /* Continue with the data that is still buffered */
+
+  if (ret > 0)
+    {
+      uart_xmitchars_dma(dev);
+    }
+
+  uart_spinunlock(dev, true, flags);
+  return false;
+}
+
+/****************************************************************************
+ * Name: netdev_console_rxrecv
+ *
+ * Description:
+ *   Receive datagrams into the staging buffer without the serial lock and
+ *   without waiting, then move them to the RX ring buffer under the serial
+ *   lock through uart_recvchars_dma().
+ *
+ ****************************************************************************/
+
+static void netdev_console_rxrecv(FAR struct netdev_consol_s *priv)
+{
+  FAR struct uart_dev_s *dev = &priv->dev;
+  irqstate_t             flags;
+  ssize_t                ret;
+
+  while (priv->sockopen)
+    {
+      /* Console expects a continuous byte stream.  UDP/ISO-TP recv returns
+       * one datagram, and any bytes that do not fit in the RX ring buffer
+       * are lost.  Keep one datagram here and drain it over multiple DMA
+       * windows.
+       */
+
+      if (priv->rxdgram_off >= priv->rxdgram_len)
+        {
+          ret = psock_recv(&priv->psock, priv->rxdgram,
+                           sizeof(priv->rxdgram), MSG_DONTWAIT);
+          if (ret <= 0)
+            {
+              return;
+            }
+
+          priv->rxdgram_off = 0;
+          priv->rxdgram_len = ret;
+        }
+
+      flags = uart_spinlock(dev, true);
+      uart_recvchars_dma(dev);
+      uart_spinunlock(dev, true, flags);
+
+      /* The RX ring buffer is full, the next dmarxfree() continues */
+
+      if (priv->rxdgram_off < priv->rxdgram_len)
+        {
+          return;
+        }
+    }
+}
+
+/****************************************************************************
+ * Name: netdev_console_work
+ *
+ * Description:
+ *   Do the socket I/O requested with netdev_console_request().  The serial
+ *   upper half calls the lower half with the serial lock held, and the
+ *   socket calls may sleep, so they run here.  Nothing here waits for
+ *   other work, because the network driver may run on this work queue.
+ *
+ *   A work structure can be queued again while its callback runs, and then
+ *   run on another worker thread at the same time.  The busy flag keeps the
+ *   socket I/O in one instance.
+ *
+ ****************************************************************************/
+
+static void netdev_console_work(FAR void *arg)
+{
+  FAR struct netdev_consol_s *priv = arg;
+  FAR struct uart_dev_s      *dev  = &priv->dev;
+  irqstate_t                  flags;
+  uint8_t                     pending;
+  bool                        retry = false;
+
+  flags = uart_spinlock(dev, true);
+  if (priv->busy)
+    {
+      uart_spinunlock(dev, true, flags);
+      return;
+    }
+
+  priv->busy = true;
+  if (priv->txretry)
+    {
+      priv->txretry  = false;
+      priv->pending |= NETDEV_CONSOLE_TX;
+    }
+
+  while ((pending = priv->pending) != 0)
+    {
+      priv->pending = 0;
+      uart_spinunlock(dev, true, flags);
+
+      if ((pending & NETDEV_CONSOLE_OPEN) != 0 && !priv->sockopen)
+        {
+          netdev_console_open(priv);
+        }
+
+      if ((pending & NETDEV_CONSOLE_RX) != 0)
+        {
+          netdev_console_rxrecv(priv);
+        }
+
+      if ((pending & NETDEV_CONSOLE_TX) != 0)
+        {
+          retry = netdev_console_txsend(priv);
+        }
+
+      flags = uart_spinlock(dev, true);
+    }
+
+  if (retry)
+    {
+      priv->txretry = true;
+      work_queue(LPWORK, &priv->work, netdev_console_work, priv,
+                 NETDEV_CONSOLE_RETRY);
+    }
+
+  priv->busy = false;
+  uart_spinunlock(dev, true, flags);
+}
+
+/****************************************************************************
  * Name: netdev_console_dmasend
  ****************************************************************************/
 
 static void netdev_console_dmasend(FAR struct uart_dev_s *dev)
 {
-  FAR struct netdev_consol_s *priv  = (FAR struct netdev_consol_s *)dev;
-  int                         retry = 3;
-  ssize_t                     ret;
-
-  do
-    {
-      ret = psock_send(&priv->psock, dev->dmatx.buffer, dev->dmatx.length,
-                       0);
-
-      /* Wait for ARP */
-
-      if (ret < 0)
-        {
-          nxsig_sleep(1);
-        }
-    }
-  while (ret < 0 && retry--);
-
-  dev->dmatx.nbytes = ret > 0 ? ret : 0;
-  uart_xmitchars_done(dev);
+  netdev_console_request((FAR struct netdev_consol_s *)dev,
+                         NETDEV_CONSOLE_TX);
 }
 
 /****************************************************************************
  * Name: netdev_console_dmareceive
+ *
+ * Description:
+ *   Copy the staged datagram into the RX DMA window.  Called with the
+ *   serial lock held from netdev_console_rxrecv() only.
+ *
  ****************************************************************************/
 
 static void netdev_console_dmareceive(FAR struct uart_dev_s *dev)
 {
   FAR struct netdev_consol_s *priv = (FAR struct netdev_consol_s *)dev;
-  uint16_t                    space;
   uint16_t                    copylen;
   uint16_t                    first;
   uint16_t                    second;
-  ssize_t                     ret;
 
-  space = dev->dmarx.length + dev->dmarx.nlength;
-  if (space == 0)
-    {
-      dev->dmarx.nbytes = 0;
-      uart_recvchars_done(dev);
-      return;
-    }
-
-  /* Console expects a continuous byte stream. UDP/ISO-TP recv returns one
-   * datagram, and any bytes that do not fit in this DMA window are lost.
-   * Keep one datagram here and drain it over multiple DMA windows.
-   */
-
-  if (priv->rxdgram_off >= priv->rxdgram_len)
-    {
-      ret = psock_recv(&priv->psock, priv->rxdgram, sizeof(priv->rxdgram),
-                       MSG_DONTWAIT);
-      if (ret <= 0)
-        {
-          dev->dmarx.nbytes = 0;
-          uart_recvchars_done(dev);
-          return;
-        }
-
-      priv->rxdgram_off = 0;
-      priv->rxdgram_len = ret;
-    }
-
-  copylen = space;
+  copylen = dev->dmarx.length + dev->dmarx.nlength;
   if (copylen > priv->rxdgram_len - priv->rxdgram_off)
     {
       copylen = priv->rxdgram_len - priv->rxdgram_off;
@@ -452,20 +646,34 @@ static void netdev_console_dmareceive(FAR struct uart_dev_s *dev)
 
 /****************************************************************************
  * Name: netdev_console_dmarxfree
+ *
+ * Description:
+ *   Called with the serial lock held.  Defer the socket receive to the
+ *   work queue.
+ *
  ****************************************************************************/
 
 static void netdev_console_dmarxfree(FAR struct uart_dev_s *dev)
 {
-  uart_recvchars_dma(dev);
+  netdev_console_request((FAR struct netdev_consol_s *)dev,
+                         NETDEV_CONSOLE_RX);
 }
 
 /****************************************************************************
  * Name: netdev_console_dmatxavail
+ *
+ * Description:
+ *   Called with the serial lock held.  Start a TX DMA window unless one is
+ *   already in flight.
+ *
  ****************************************************************************/
 
 static void netdev_console_dmatxavail(FAR struct uart_dev_s *dev)
 {
-  uart_xmitchars_dma(dev);
+  if (dev->dmatx.length == 0)
+    {
+      uart_xmitchars_dma(dev);
+    }
 }
 
 /****************************************************************************
@@ -511,32 +719,40 @@ static bool netdev_console_txempty(FAR struct uart_dev_s *dev)
  *
  * Description:
  *   Socket poll callback.  Invoked by the network stack when the console
- *   socket becomes readable, so that the blocked reader is woken on demand
- *   rather than by periodically polling from a work queue.
+ *   socket becomes readable, or writable while a send waits for space.
  *
  ****************************************************************************/
 
 static void netdev_console_poll(FAR struct pollfd_s *fds)
 {
   FAR struct netdev_consol_s *priv = fds->arg;
+  FAR struct uart_dev_s      *dev  = &priv->dev;
+  pollevent_t                 revents;
+  irqstate_t                  flags;
 
-  if ((fds->revents & POLLIN) != 0)
+  revents      = fds->revents;
+  fds->revents = 0;
+
+  if ((revents & POLLOUT) != 0)
     {
-      fds->revents &= ~POLLIN;
-      if (priv->rxint)
-        {
-          /* Do not pull here.  This callback runs inside the network RX
-           * path before the datagram is buffered to the socket read-ahead
-           * (the UDP layer dispatches poll notifications in the step that
-           * precedes read-ahead buffering), so a synchronous psock_recv()
-           * would read nothing and the datagram would stay stranded until
-           * the next one arrives.  Wake the reader instead; the serial
-           * read path pulls on demand in the reader thread, after the RX
-           * path has committed the data to the read-ahead buffer.
-           */
+      flags = uart_spinlock(dev, true);
+      netdev_console_request(priv, NETDEV_CONSOLE_TX);
+      uart_spinunlock(dev, true, flags);
+    }
 
-          uart_datareceived(&priv->dev);
-        }
+  if ((revents & POLLIN) != 0 && priv->rxint)
+    {
+      /* Do not pull here.  This callback runs inside the network RX
+       * path before the datagram is buffered to the socket read-ahead
+       * (the UDP layer dispatches poll notifications in the step that
+       * precedes read-ahead buffering), so a synchronous psock_recv()
+       * would read nothing and the datagram would stay stranded until
+       * the next one arrives.  Wake the reader instead; the serial read
+       * path pulls on demand in the reader thread, after the RX path has
+       * committed the data to the read-ahead buffer.
+       */
+
+      uart_datareceived(dev);
     }
 }
 

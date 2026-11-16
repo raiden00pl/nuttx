@@ -1101,6 +1101,8 @@ if CONSOLE_NETDEV
 config CONSOLE_NETDEV_UDP
 	bool "Netdev Console interface over UDP"
 	default y if NET_UDP
+	depends on NET_UDP && !NET_UDP_NO_STACK
+	select NET_UDP_WRITE_BUFFERS
 	---help---
 		Network interface over UDP used for Console.
 
