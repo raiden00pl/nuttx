@@ -162,13 +162,13 @@ void x86_64_cpu_tss_init(int cpu)
   memcpy((void *)&g_gdt64[X86_GDT_ISTH_SEL_NUM + 2 * cpu],
          &tss_h, sizeof(g_gdt64[0]));
 
-  /* Stack for IRQ0-IRQ15 */
+  /* Stack for IRQs (X86_GDT_IST_IRQ) */
 
-  ist64->IST1 = (uintptr_t)(g_isrstackalloc + ((cpu + 1) * IRQ_STACK_SIZE));
+  ist64->IST1 = (uintptr_t)(g_intstackalloc + ((cpu + 1) * IRQ_STACK_SIZE));
 
-  /* Stack for the rest IRQ */
+  /* Stack for exceptions (X86_GDT_IST_ISR) */
 
-  ist64->IST2 = (uintptr_t)(g_intstackalloc + ((cpu + 1) * IRQ_STACK_SIZE));
+  ist64->IST2 = (uintptr_t)(g_isrstackalloc + ((cpu + 1) * IRQ_STACK_SIZE));
 
   /* Now load TSS */
 
