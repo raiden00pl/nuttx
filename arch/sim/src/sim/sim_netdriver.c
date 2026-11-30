@@ -129,6 +129,9 @@ static int netdriver_addmac(struct netdev_lowerhalf_s *dev,
 static int netdriver_rmmac(struct netdev_lowerhalf_s *dev,
                            const uint8_t *mac);
 #endif
+#ifdef CONFIG_NET_NETPOLL
+static void netdriver_txpoll(struct netdev_lowerhalf_s *dev);
+#endif
 
 /****************************************************************************
  * Private Data
@@ -139,13 +142,16 @@ static int netdriver_rmmac(struct netdev_lowerhalf_s *dev,
 static struct sim_netdev_s g_sim_dev[CONFIG_SIM_NETDEV_NUMBER];
 static const struct netdev_ops_s g_ops =
 {
-  netdriver_ifup,   /* ifup */
-  netdriver_ifdown, /* ifdown */
-  netdriver_send,   /* transmit */
-  netdriver_recv    /* receive */
+  .ifup     = netdriver_ifup,
+  .ifdown   = netdriver_ifdown,
+  .transmit = netdriver_send,
+  .receive  = netdriver_recv,
 #ifdef CONFIG_NET_MCASTGROUP
-  , netdriver_addmac,
-  netdriver_rmmac   /* addmac, rmmac */
+  .addmac   = netdriver_addmac,
+  .rmmac    = netdriver_rmmac,
+#endif
+#ifdef CONFIG_NET_NETPOLL
+  .txpoll   = netdriver_txpoll,
 #endif
 };
 
@@ -188,6 +194,13 @@ static int netdriver_send(struct netdev_lowerhalf_s *dev, netpkt_t *pkt)
   netpkt_free(dev, pkt, NETPKT_TX);
   return OK;
 }
+
+#ifdef CONFIG_NET_NETPOLL
+static void netdriver_txpoll(struct netdev_lowerhalf_s *dev)
+{
+  /* The packets are sent and freed in netdriver_send() */
+}
+#endif
 
 static netpkt_t *netdriver_recv(struct netdev_lowerhalf_s *dev)
 {
