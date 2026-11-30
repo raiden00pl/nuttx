@@ -26,6 +26,8 @@
 
 #include <nuttx/config.h>
 
+#include <string.h>
+
 #include <netinet/ether.h>
 
 #include <nuttx/init.h>
@@ -33,6 +35,7 @@
 #include <nuttx/net/netpoll.h>
 #include <nuttx/net/udp.h>
 
+#include "arp/arp.h"
 #include "inet/inet.h"
 
 /****************************************************************************
@@ -93,6 +96,49 @@ static void netpoll_udp_build_header(FAR struct netpoll_s *np,
   udp->udplen    = htons(pkt->io_pktlen - IPv4_HDRLEN);
   udp->udpchksum = 0;
 }
+
+/****************************************************************************
+ * Name: netpoll_arp_reply
+ *
+ * Description:
+ *   Answer an ARP request for our address, so that the peer can still reach
+ *   us while netpoll owns the device.  The request packet is turned into
+ *   the reply.
+ *
+ * Returned Value:
+ *   true if the packet was consumed (sent), false otherwise.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_ARP
+static bool netpoll_arp_reply(FAR struct netdev_lowerhalf_s *lower,
+                              FAR netpkt_t *pkt)
+{
+  FAR uint8_t *data = netpkt_getdata(lower, pkt);
+  FAR struct eth_hdr_s *eth = (FAR struct eth_hdr_s *)data;
+  FAR struct arp_hdr_s *arp = (FAR struct arp_hdr_s *)&data[ETH_HDRLEN];
+  in_addr_t ipaddr = lower->netdev.d_ipaddr;
+
+  if (netpkt_getdatalen(lower, pkt) < ETH_HDRLEN + sizeof(*arp) ||
+      arp->ah_opcode != htons(ARP_REQUEST) ||
+      !net_ipv4addr_cmp(net_ip4addr_conv32(arp->ah_dipaddr), ipaddr))
+    {
+      return false;
+    }
+
+  arp->ah_opcode = htons(ARP_REPLY);
+  memcpy(arp->ah_dhwaddr, arp->ah_shwaddr, ETHER_ADDR_LEN);
+  memcpy(arp->ah_dipaddr, arp->ah_sipaddr, sizeof(arp->ah_dipaddr));
+  memcpy(arp->ah_shwaddr, &lower->netdev.d_mac.ether, ETHER_ADDR_LEN);
+  net_ipv4addr_hdrcopy(arp->ah_sipaddr, &ipaddr);
+
+  memcpy(eth->dest, eth->src, ETHER_ADDR_LEN);
+  memcpy(eth->src, &lower->netdev.d_mac.ether, ETHER_ADDR_LEN);
+
+  netpkt_setdatalen(lower, pkt, ETH_HDRLEN + sizeof(*arp));
+  return lower->ops->transmit(lower, pkt) >= 0;
+}
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -366,6 +412,13 @@ ssize_t netpoll_udp_recv(FAR struct netpoll_s *np, FAR void *buf, size_t len)
 
       offset = 0;
       eth    = (FAR struct eth_hdr_s *)&data[offset];
+
+#ifdef CONFIG_NET_ARP
+      if (eth->type == htons(ETHTYPE_ARP) && netpoll_arp_reply(lower, pkt))
+        {
+          continue;
+        }
+#endif
 
       if (eth->type != htons(ETHTYPE_IP))
         {
