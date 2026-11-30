@@ -26,10 +26,7 @@ if(CONFIG_NET)
   # Include network interface drivers
 
   if(CONFIG_MM_IOB)
-    list(APPEND SRCS netdev_upperhalf.c)
-    if(CONFIG_DRIVERS_NOTENET)
-      list(APPEND SRCS netdev_drivers.c)
-    endif()
+    list(APPEND SRCS netdev_upperhalf.c netdev_drivers.c)
   endif()
 
   if(CONFIG_MDIO_BUS)
