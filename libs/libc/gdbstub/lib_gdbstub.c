@@ -2326,6 +2326,10 @@ int gdb_process(FAR struct gdb_state_s *state, int stopreason,
           case 'k': /* Kill request */
             ret = -ECONNRESET;
             break;
+          case 'D': /* Detach, resume the system */
+            gdb_send_ok_packet(state);
+            ret = -ECONNRESET;
+            break;
           case ASCII_ETX: /* Ctrl C */
             ret = gdb_send_ok_packet(state);
             break;
