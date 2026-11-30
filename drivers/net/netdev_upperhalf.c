@@ -49,9 +49,7 @@
 #  include <nuttx/net/phy.h>
 #endif
 
-#ifdef CONFIG_DRIVERS_NOTENET
-#  include "netdev_drivers.h"
-#endif
+#include "netdev_drivers.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -1402,7 +1400,6 @@ static int netdev_upper_ifup(FAR struct net_driver_s *dev)
     {
       ret = upper->lower->ops->ifup(upper->lower);
 
-#ifdef CONFIG_DRIVERS_NOTENET
       /* Bind the netdev drivers.  The interface is already up, so a
        * failure here must not fail ifup.
        */
@@ -1412,7 +1409,6 @@ static int netdev_upper_ifup(FAR struct net_driver_s *dev)
           nwarn("WARNING: failed to bind netdev drivers to %s\n",
                 dev->d_ifname);
         }
-#endif
 
       return ret;
     }
