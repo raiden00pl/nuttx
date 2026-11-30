@@ -866,19 +866,41 @@ config GDBSTUB_NETDEV_PORT
 		UDP port for GDBSTUB output.
 
 config GDBSTUB_NETDEV_PANIC_TIMEOUT
-	int "GDBSTUB netdev panic timeout"
-	default 10
+	int "GDBSTUB netdev panic mode"
+	default 1
 	---help---
-		Timeout in seconds to wait for GDB connection during panic.
-		Negative value: wait indefinitely for debugger.
-		Zero: disable panic gdbstub (no notifier registered).
-		Positive value: wait specified seconds, then continue panic flow.
+		Zero: disable the panic gdbstub (no notifier registered).
+		Other values: enter the gdbstub on panic and wait for GDB.
+
+config GDBSTUB_NETDEV_AUTO_ATTACH
+	bool "GDBSTUB netdev auto attach"
+	default n
+	---help---
+		Listen for GDB on the gdbstub port while the system is running,
+		so that GDB can attach at any time and not only at boot or on
+		panic.  A kernel doorbell UDP socket wakes the stub; the debug
+		session itself is driven by netpoll.
 
 config GDBSTUB_NETDEV_WAIT_CONNECT
 	bool "GDBSTUB netdev wait for connection"
 	default n
 	---help---
-		Wait for gdbstub to connect before continuing boot.
+		Halt as soon as the gdbstub interface is running and wait for
+		GDB to connect.
+
+if GDBSTUB_NETDEV_AUTO_ATTACH || GDBSTUB_NETDEV_WAIT_CONNECT
+
+config GDBSTUB_NETDEV_STACKSIZE
+	int "GDBSTUB netdev thread stack size"
+	default 4096
+	---help---
+		Stack of the thread that runs the debug sessions.
+
+config GDBSTUB_NETDEV_PRIORITY
+	int "GDBSTUB netdev thread priority"
+	default 200
+
+endif
 
 endif
 
