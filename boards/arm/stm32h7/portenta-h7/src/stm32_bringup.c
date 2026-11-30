@@ -122,6 +122,16 @@ int stm32_bringup(void)
 
   UNUSED(ret);
 
+#ifdef CONFIG_STM32_I2C1
+  /* Set the PMIC rails first, Ethernet and USB depend on them */
+
+  ret = stm32_pmic_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_pmic_initialize() failed: %d\n", ret);
+    }
+#endif
+
 #if defined(CONFIG_I2C) && defined(CONFIG_SYSTEM_I2CTOOL)
   stm32_i2ctool();
 #endif

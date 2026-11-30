@@ -192,6 +192,18 @@
 int stm32_bringup(void);
 
 /****************************************************************************
+ * Name: stm32_pmic_initialize
+ *
+ * Description:
+ *   Set the PF1550 PMIC rails.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_STM32_I2C1
+int stm32_pmic_initialize(void);
+#endif
+
+/****************************************************************************
  * Name: stm32_gpio_initialize
  *
  * Description:
