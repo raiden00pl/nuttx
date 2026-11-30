@@ -26,6 +26,10 @@
 
 #include <nuttx/config.h>
 
+#include <nuttx/init.h>
+#include <nuttx/irq.h>
+#include <nuttx/mutex.h>
+#include <nuttx/net/net.h>
 #include <nuttx/net/netpoll.h>
 #include <nuttx/spinlock.h>
 #include <nuttx/syslog/syslog_netdev.h>
@@ -109,14 +113,49 @@ static bool syslog_netdev_transfer(FAR struct syslog_netdev_s *priv)
 }
 
 /****************************************************************************
+ * Name: syslog_netdev_trysend
+ *
+ * Description:
+ *   Send the packet if the device lock can be taken without waiting.
+ *   netpoll needs the lock, except on the final panic path.
+ *
+ ****************************************************************************/
+
+static bool syslog_netdev_trysend(FAR struct syslog_netdev_s *priv)
+{
+  FAR struct net_driver_s *dev = &priv->np.lower->netdev;
+  bool sent;
+
+  if (OSINIT_IS_PANIC())
+    {
+      return syslog_netdev_transfer(priv);
+    }
+
+  if (up_interrupt_context() || nxrmutex_trylock(&dev->d_lock) < 0)
+    {
+      return false;
+    }
+
+  sent = syslog_netdev_transfer(priv);
+  nxrmutex_unlock(&dev->d_lock);
+  return sent;
+}
+
+/****************************************************************************
  * Name: syslog_netdev_work
  ****************************************************************************/
 
 static void syslog_netdev_work(FAR void *arg)
 {
   FAR struct syslog_netdev_s *priv = arg;
+  FAR struct net_driver_s *dev = &priv->np.lower->netdev;
+  bool sent;
 
-  if (!syslog_netdev_transfer(priv))
+  netdev_lock(dev);
+  sent = syslog_netdev_transfer(priv);
+  netdev_unlock(dev);
+
+  if (!sent)
     {
       work_queue(HPWORK, &priv->work, syslog_netdev_work, priv,
                  SYSLOG_NETDEV_WORK_DELAY);
@@ -147,7 +186,10 @@ int syslog_netdev_flush(FAR syslog_channel_t *channel)
 {
   FAR struct syslog_netdev_s *priv = &g_syslog_netdev;
 
-  syslog_netdev_transfer(priv);
+  if (priv->pkt != NULL)
+    {
+      syslog_netdev_trysend(priv);
+    }
 
   return OK;
 }
@@ -183,7 +225,18 @@ try:
        */
 
       spin_unlock_irqrestore(&priv->lock, flags);
-      syslog_netdev_transfer(priv);
+      if (!syslog_netdev_trysend(priv))
+        {
+          /* Device busy, drop the data and let the work send */
+
+          if (work_available(&priv->work))
+            {
+              work_queue(HPWORK, &priv->work, syslog_netdev_work, priv, 0);
+            }
+
+          return buflen;
+        }
+
       flags = spin_lock_irqsave(&priv->lock);
       goto try;
     }
