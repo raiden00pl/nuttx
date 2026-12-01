@@ -156,6 +156,13 @@ gauge are set with ``CONFIG_PORTENTAH7_BATTERY_CAPACITY``,
 ``CONFIG_PORTENTAH7_BATTERY_ICHGTERM`` and
 ``CONFIG_PORTENTAH7_BATTERY_VEMPTY``.
 
+Secure element
+==============
+
+The ATECC608 on I2C1 is registered as ``/dev/atecc608``
+(``CONFIG_DEV_ATECC608``). Its TRNG is only used once the configuration zone
+of the chip is locked.
+
 Wi-Fi
 =====
 
