@@ -36,6 +36,23 @@
 
 #define LED_DRIVER_PATH "/dev/userleds"
 
+#ifdef CONFIG_RZV2H_GBETH
+/****************************************************************************
+ * Name: board_gbeth_initialize
+ *
+ * Description:
+ *   Set up the GBETH0 pins, then register the GBETH0 driver and the 'eth0'
+ *   network device with the board PHY configuration.  The driver sets up
+ *   the clocks, reset and interrupt routing itself.
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int board_gbeth_initialize(void);
+#endif
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/
@@ -55,6 +72,19 @@
  ****************************************************************************/
 
 int rzv2h_bringup(void);
+
+/****************************************************************************
+ * Name: board_rptun_initialize
+ *
+ * Description:
+ *   Register the Cortex-R8 RPTUN device using the board's FSP MHU_B_NS
+ *   instance and the Multi-OS shared resource table.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_RZV2H_RPTUN
+int board_rptun_initialize(void);
+#endif
 
 /****************************************************************************
  * Name: rzv2h_gpio_initialize

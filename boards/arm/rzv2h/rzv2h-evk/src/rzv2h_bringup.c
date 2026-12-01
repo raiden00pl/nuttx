@@ -313,6 +313,16 @@ int rzv2h_bringup(void)
     }
 #endif
 
+#ifdef CONFIG_RZV2H_RPTUN
+  ret = board_rptun_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: board_rptun_initialize() failed: %d\n",
+             ret);
+      return ret;
+    }
+#endif
+
 #if !defined(CONFIG_ARCH_LEDS) && defined(CONFIG_USERLED_LOWER)
   /* Register the user LED driver.  The generic lower half calls
    * board_userled_initialize() before registering /dev/userleds.
@@ -387,6 +397,15 @@ int rzv2h_bringup(void)
           syslog(LOG_INFO,
                  "rzv2h_rtc: RTC not set; using build-time default date\n");
         }
+    }
+#endif
+
+#ifdef CONFIG_RZV2H_GBETH
+  ret = board_gbeth_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: GBETH initialization failed: %d\n", ret);
+      return ret;
     }
 #endif
 

@@ -64,6 +64,12 @@
 #define SIGSET_FMT     "%08" PRIx32 "%08" PRIx32
 #define SIGSET_ELEM(s) (s)->_elem[1], (s)->_elem[0]
 
+#ifdef CONFIG_SIG_EVTHREAD_HPWORK
+#  define SIG_EVTHREAD_WORK HPWORK
+#else
+#  define SIG_EVTHREAD_WORK LPWORK
+#endif
+
 /****************************************************************************
  * Public Type Definitions
  ****************************************************************************/
@@ -71,14 +77,12 @@
 struct sigwork_s
 {
   struct work_s work;           /* Work queue structure */
-  union sigval value;           /* Data passed with notification */
 #ifdef CONFIG_FDPIC
+  union sigval value;           /* Data passed with notification */
   struct fdpic_desc_s func;     /* Notification function, and the data base
                                  * of a module callback or zero.  The base is
                                  * captured at registration and installed
                                  * around the call on the worker thread. */
-#else
-  sigev_notify_function_t func; /* Notification function */
 #endif
 };
 
@@ -496,6 +500,27 @@ int nxsig_queue(int pid, int signo, const union sigval value);
 int nxsig_kill(pid_t pid, int signo);
 
 /****************************************************************************
+ * Name: nxsig_kill_target
+ *
+ * Description:
+ *   Tell if the process (or thread) pid exists, as kill() sees it.  A
+ *   thread in its exit exists until it leaves its group.  A process that
+ *   its parent has waited for does not exist, also when its TCB is still
+ *   in the table.  A process that has ended and that its parent has not
+ *   waited for yet (a zombie) exists, also when its TCB is gone.
+ *
+ * Input Parameters:
+ *   pid - The process or thread ID
+ *
+ * Returned Value:
+ *   1 if the thread pid runs, 0 if pid exists but ends (a zombie, or a
+ *   thread in its exit), -ESRCH if it does not exist.
+ *
+ ****************************************************************************/
+
+int nxsig_kill_target(pid_t pid);
+
+/****************************************************************************
  * Name: nxsig_kill_foreground
  *
  * Description:
@@ -821,7 +846,8 @@ int nxsig_notification(pid_t pid, FAR struct sigevent *event,
  ****************************************************************************/
 
 #ifdef CONFIG_SIG_EVTHREAD
-void nxsig_cancel_notification(FAR struct sigwork_s *work);
+#  define nxsig_cancel_notification(w) \
+     work_cancel_sync(SIG_EVTHREAD_WORK, &(w)->work)
 #else
 #  define nxsig_cancel_notification(work)
 #endif

@@ -262,7 +262,6 @@ board-specific and are defined by ``BOARD_SCIn_TXD_GPIO`` and
 ``BOARD_SCIn_RXD_GPIO`` in ``boards/arm/rzv2h/rzv2h-rdk/include/board.h``.
 
 SCI I2C
-=======
 
 The SCI channels listed below can run as I2C masters in simple I2C mode.
 SCI channel ``n`` is registered as
@@ -361,8 +360,8 @@ Reset bus 17 to recover a slave that holds the bus (requires
 
    nsh> i2c reset -b 17
 
-PWM
-===
+PWM (GPT)
+=========
 
 The RZV2H-RDK exposes GPT-based PWM output on channels 0 through 15.
 
@@ -856,32 +855,321 @@ The system clock is seeded from the RTC at boot. If the RTC has never been
 started it falls back to the build-time default date and the boot log prints
 ``rzv2h_rtc: RTC not set; using build-time default date``. See the Real-Time
 Clock (RTC) section above for configuration and NSH usage.
+=======
+OpenAMP
+========
+
+The ``nsh-openamp`` configuration runs NuttX on CR8_0 as the remote side of a
+compatible RZ/V Multi-OS v3.3.0 Linux RPMsg sample. It enables the
+RPTUN lower half, channel 1, and the ``rpmsg-service-1`` echo
+endpoint. The MHU-B notification uses channel 3 (FSP IRQ 314); the
+resource-table entry is at ``0x42f00070``, the two VRings are at
+``0x43100000`` and ``0x43150000``, and RPMsg buffers start at
+``0x43500000``. Only one RPMsg channel is active in NuttX at a time.
+
+The RDK board code inherits this layout from the EVK sample; the board
+name alone does not prove Linux-peer compatibility. The RDK Linux peer
+must reserve ``0x42f00000--0x42f01fff`` for the resource table/MHU
+shared memory and ``0x43000000--0x437fffff`` for RPMsg, with matching
+UIO and MHU routing. A mismatch may prevent notifications or corrupt
+shared memory.
+
+Configuration and build
+-----------------------
+
+From the NuttX source directory::
+
+   $ tools/configure.sh rzv2h-rdk:nsh-openamp
+   $ make -j4
+
+The defconfig selects ``CONFIG_RZV2H_RPTUN=y``,
+``CONFIG_RZV2H_RPTUN_CHANNEL1=y``,
+``CONFIG_RZV2H_RPTUN_ECHO=y``,
+``CONFIG_RPMSG_LOCAL_CPUNAME="cr8-0"``, and
+``CONFIG_RZV2H_UBOOT_IMAGE=y``. It uses SCI0 for the 115200-8N1
+NuttShell console. The build creates ``nuttx_uboot.bin`` in the
+NuttX build directory. It contains the initialized SRAM image and starts
+with a load copy of the vectors.
+
+.. note::
+
+   SCI peripheral and pin ownership must not conflict between NuttX on
+   CR8_0 and Linux on CA55. For the tested RDK pairing, SCI0 (TX on
+   ``P5_0``, RX on ``P5_1``) was checked as non-conflicting. This check is
+   specific to that Linux image and device tree. If the Linux image, DTB,
+   overlays, or console assignment changes, verify that Linux does not
+   enable SCI0 or remux these pins; otherwise the NuttX console may fail.
+
+Procedure
+---------
+
+Prepare the Linux image
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Get the RDK Linux image from the `RDK software page
+<https://www.renesas.com/en/design-resources/boards-kits/ws125-v2hrdkrefz>`_
+and follow the `RDK quick setup guide
+<https://renesas-rdk.github.io/rzv2h_rdk_documentation/latest/chapter-1/quick_setup_guide.html>`_.
+The Linux image must provide an RPMsg peer compatible with the Multi-OS
+v3.3.0 channel-1 layout, including ``rpmsg_sample_client`` and the
+matching UIO reservations.
+
+Prepare the SD card
+~~~~~~~~~~~~~~~~~~~
+
+Write the Linux image to a microSD card as described in the quick setup
+guide. Then copy ``nuttx_uboot.bin`` from the NuttX build directory to
+``boot/`` on the card's second (ext4) partition::
+
+   $ sudo mkdir -p /mnt/sd
+   $ sudo mount /dev/sdb2 /mnt/sd
+   $ sudo cp nuttx_uboot.bin /mnt/sd/boot
+   $ sync
+   $ sudo umount /mnt/sd
+
+.. warning::
+
+   Replace ``/dev/sdb`` with the device name of your microSD card. Check
+   it with ``lsblk`` before mounting or writing anything.
+
+Insert the card into the RDK's microSD slot. The U-Boot commands below
+assume its second partition is ``mmc 0:2``.
+
+Start NuttX and Linux from U-Boot
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Connect a terminal (115200-8N1) to the RDK U-Boot console, power on the
+board, and stop U-Boot autoboot. Back up the existing environment.
+Enter each ``setenv`` command as **one line**; quoting preserves the
+semicolons::
+
+   => setenv cr80start 'dcache off; mw.l 0x10420D24 0x04000000; mw.l 0x10420600 0xE000E000; mw.l 0x10420604 0x00030003; mw.l 0x10420908 0x1FFF0000; mw.l 0x10420C44 0x003F0000; mw.l 0x10420C14 0x00000000; mw.l 0x10420908 0x10001000; mw.l 0x10420C48 0x00000020; mw.l 0x10420908 0x1FFF1FFF; mw.l 0x10420C48 0x00000000; mw.l 0x12040000 0xe51ff004; mw.l 0x12040004 0x08180000; ext4load mmc 0:2 0x08180000 boot/nuttx_uboot.bin; mw.l 0x10420C14 0x00000003; dcache on'
+   => run cr80start
+   => run envboot
+   => setenv mmc_args "setenv bootargs 'rw rootwait earlycon root=/dev/mmcblk0p2 clk_ignore_unused'"
+   => run prodsdboot
+
+``run envboot`` imports ``boot/uEnv.txt`` from the SD card, which
+defines ``mmc_args`` and ``prodsdboot``. The following ``setenv
+mmc_args`` adds ``clk_ignore_unused`` to the kernel arguments for this
+boot, and ``run prodsdboot`` loads the kernel, the
+``rzv2h-rdk-ver1.dtb`` device tree and its overlays, and boots Linux.
+
+``cr80start`` runs these commands in order. The step numbers refer to
+``release_reset_cr8()`` in the Renesas Multi-OS v3.3.0 CM33 sample
+(``src/cr8_start.c``).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 45 55
+
+   * - Command
+     - Purpose
+   * - ``dcache off``
+     - Turn off the U-Boot data cache so the writes below reach memory directly
+   * - ``mw.l 0x10420D24 0x04000000``
+     - Release the CR8 bus module stop
+   * - ``mw.l 0x10420600 0xE000E000``, ``mw.l 0x10420604 0x00030003``
+     - Turn on CR8 clocks: CR8_0_PERIPHCLK, ACLK, ATCLK0 (CLKON_0) and TSCLK, DBGCLK (CLKON_1)
+   * - ``mw.l 0x10420908 0x1FFF0000``
+     - Assert CR8 resets (CPG_RST_2)
+   * - ``mw.l 0x10420C44 0x003F0000``
+     - Step 2: set CPG_LP_CR8_CTL3 request bits
+   * - ``mw.l 0x10420C14 0x00000000``
+     - Step 3: CPG_CR8_CONFIG1 = 0, "Disable fetch" (CPU halted)
+   * - ``mw.l 0x10420908 0x10001000``
+     - Step 4: release CR8_0_NMISCRESET (RSTB12)
+   * - ``mw.l 0x10420C48 0x00000020``
+     - Step 6: write RESET_TRIG
+   * - ``mw.l 0x10420908 0x1FFF1FFF``
+     - Step 8: release all CR8 resets
+   * - ``mw.l 0x10420C48 0x00000000``
+     - Step 10: clear RESET_TRIG
+   * - ``mw.l 0x12040000 0xe51ff004``
+     - Load the program into ITCM (``copy_cr8_prog()``; the reset vector at 0x12040000 is 0x42040000 in the CM33 view): ITCM word 0 = ``ldr pc, [pc, #-4]``
+   * - ``mw.l 0x12040004 0x08180000``
+     - ITCM word 1 = jump target 0x08180000
+   * - ``ext4load mmc 0:2 0x08180000 boot/nuttx_uboot.bin``
+     - Load the program (``copy_cr8_prog()``): NuttX image into RCPU-SRAM
+   * - ``mw.l 0x10420C14 0x00000003``
+     - Step 12: nCPUHALT = 3, "Enable fetch"
+   * - ``dcache on``
+     - Turn the U-Boot data cache back on
+
+``cr80start`` powers up CR8_0 and keeps it halted while its resets are
+released. It then writes the two-word reset trampoline into ITCM (see
+`Linker script`_), loads ``nuttx_uboot.bin`` into RCPU-SRAM at
+0x08180000, and lets CR8_0 start fetching. NuttX is started before Linux; Linux kernel RemoteProc is
+**not** used to load NuttX in this flow.
+
+The ``clk_ignore_unused`` argument stops Linux's unused-clock pass from
+disabling clocks needed by CR8_0. By default Linux owns all clock
+configuration, and peripherals it does not enable itself enter Module
+Standby after the kernel boots; see section 3.3 of the
+`RZV Multi-OS Package v3.3.0
+<https://www.renesas.com/en/document/sws/rzv-multi-os-package-v330?r=25578220>`__.
+The argument does not resolve peripheral-ownership conflicts. If the
+Linux image uses other boot variables, follow its verified Linux boot
+procedure instead.
+
+Linux RPMsg test
+----------------
+
+NuttX should register ``/dev/rptun/linux`` after startup. Log in to
+the RDK Linux image (the provided Ubuntu image defaults to
+``ubuntu``/``ubuntu``). If the compatible sample application is
+installed, run::
+
+   $ sudo rpmsg_sample_client
+
+Select option ``4`` (CR8 core0, channel 1). NuttX should create
+``rpmsg-service-1`` when the RPMsg device is ready. Success requires
+the Linux client to receive and validate echoed payloads; endpoint
+creation alone is insufficient. When the client sends its shutdown
+word, NuttX logs the shutdown and re-arms RPTUN for another Linux
+session.
 
 Linker script
 -------------
 
 ``boards/arm/rzv2h/rzv2h-evk/scripts/rzv2h-evk_cr8_0.ld`` defines the memory
+``boards/arm/rzv2h/rzv2h-rdk/scripts/rzv2h-rdk_cr8_0.ld`` defines the memory
 map for CR8_0:
 
 - ``ITCM``  0x00000000, 128 KB
 - ``DTCM``  0x00020000, 128 KB
-- ``RAM``   0x08180000, 512 KB (RCPU-SRAM; holds .vectors, .text, .data,
-  .bss, heap and stack)
+- ``RAM``   0x08180000, 512 KB (RCPU-SRAM; holds .text, .data, .bss,
+  heap, stack, and the .vectors load image)
 
-The exception vector table is linked into RAM (an LMA of 0 could not be
-written by the debugger before ITCM is mapped) and copied into ITCM by
-``arm_boot()`` at runtime. The read-only code region
-(``__mpu_code_start``..``__mpu_code_end``) is padded up to a power of two so
-the MPU code window above can be programmed as an exact-fit region with no
-sub-region mask.
+The exception vector table always runs from ITCM at 0x00000000 and always
+has a load copy at the start of SRAM, which ``arm_boot()`` copies to ITCM.
+Debugger configurations link ``.vectors`` in SRAM. With
+``CONFIG_RZV2H_UBOOT_IMAGE``, the table is linked at its ITCM address and
+stored in SRAM (``> ITCM AT> RAM``). Because CR8_0 takes its reset vector
+from ITCM, ``cr80start`` writes a two-word trampoline there before
+releasing CR8_0: ``mw.l 0x12040000 0xe51ff004`` (``ldr pc, [pc, #-4]``)
+and ``mw.l 0x12040004 0x08180000`` (its target, the start of
+``nuttx_uboot.bin``). The reset slot of the stored table then branches to
+``__start``, and ``arm_boot()`` replaces the trampoline with the full
+table.
+The read-only code region (``__mpu_code_start`` to ``__mpu_code_end``)
+is padded to a power of two for its MPU region.
 
-Loading Code
-============
+.. _rzv2h-rdk-ethernet:
 
-Use a J-Link or another SWD/JTAG probe to load debugger configurations.
+Ethernet
+========
+
+The ``rzv2h-rdk:netnsh`` configuration provides ``eth0`` on GBETH0 with the
+KSZ9131 PHY at MDIO address 0 (RX/TX clock skew 1400 ps). Linux must not use
+GBETH0 while NuttX owns it.
+
+The defaults are MAC ``02:00:00:00:00:01``, IP ``192.168.10.2/24`` and
+gateway ``192.168.10.1``. The EVK uses the same defaults, so change the
+addresses of one board before putting both on one network.
+
+Ethernet setup
+--------------
+
+Build and load ``nuttx``:
+
+.. code-block:: console
+
+   $ ./tools/configure.sh -l rzv2h-rdk:netnsh
+   $ make -j4
+
+Connect GBETH0 to the host (here a PC), set the host to
+``192.168.10.1/24`` and check the link. Wait for ``RUNNING`` before
+sending traffic.
+
+.. code-block:: text
+
+   nsh> ifconfig eth0
+   nsh> ping -c 5 -s 1472 192.168.10.1
+
+To change the board address:
+
+.. code-block:: text
+
+   nsh> ifdown eth0
+   nsh> ifconfig eth0 192.168.10.3 netmask 255.255.255.0 hw 02:00:00:00:00:02
+   nsh> ifup eth0
+
+Ethernet tests
+--------------
+
+The NuttX ``iperf`` supports the iperf2 protocol only; use iperf2 on the
+host (``iperf2.exe`` on Windows). Start the receiver first and run one test at a time. Results were
+measured at 1000 Mbit/s full duplex.
+
+.. list-table:: RDK iperf results
+   :header-rows: 1
+   :widths: 12 34 38 16
+
+   * - Test
+     - RDK command
+     - Host command
+     - Mbit/s
+   * - TCP RX
+     - ``iperf -s -i 1 &``
+     - ``iperf -c 192.168.10.2 -t 60 -i 1 -w 1M``
+     - 504 [#rdk-tcp-rx]_
+   * - TCP TX
+     - ``iperf -c 192.168.10.1 -t 60 -i 1 &``
+     - ``iperf -s -i 1 -w 1M``
+     - 536
+   * - UDP RX
+     - ``iperf -s -u -i 1 -t 60 &``
+     - ``iperf -c 192.168.10.2 -u -b 1000M -l 1470 -w 4M -t 60 -i 1``
+     - 789
+   * - UDP TX
+     - ``iperf -c 192.168.10.1 -u -t 60 -i 1 &``
+     - ``iperf -s -u -i 1 -w 8M``
+     - 427 [#rdk-udp-tx]_
+
+.. [#rdk-tcp-rx] Sender rate reported by the PC; the RDK server printed
+   no final total.
+.. [#rdk-udp-tx] 0.60% loss reported by the PC.
+
+``cat /proc/cpuload`` and ``cat /proc/net/eth0`` show the CPU load and the
+interface counters during a test.
+
+.. list-table:: RDK functional tests
+   :header-rows: 1
+   :widths: 16 40 44
+
+   * - Test
+     - Command
+     - Result
+   * - Ping (RDK to PC)
+     - ``ping -c 5 -s 1472 192.168.10.1``
+     - 5/5 replies, 0% loss.
+   * - Ping (PC to RDK)
+     - ``ping 192.168.10.3`` (Windows)
+     - 3/4 replies from the RDK; the first probe was answered
+       "Destination net unreachable" by another host.
+   * - Interface restart
+     - ``ifdown eth0``, ``ifup eth0``, then ``ping``
+     - Not tested.
+   * - MDIO ioctl
+     - ``mdio``
+     - Not tested.
+   * - IGMP
+     - ``igmp``
+     - Not tested.
 
 Configurations
 ==============
+
+netnsh
+------
+
+Ethernet-enabled NSH configuration for GBETH0: IPv4, ARP, ICMP, TCP/UDP,
+IGMP, MDIO, static network setup and the ``ping``, ``iperf``, ``wget``,
+``renew`` and ``netdb`` commands. RX buffers are DTCM I/O buffers (zero
+copy), hot network code runs from ITCM, and the D-cache, checksum offload,
+interrupt coalescing and a dedicated work queue are enabled. See
+:ref:`Ethernet <rzv2h-rdk-ethernet>`.
 
 nsh
 ---
@@ -944,6 +1232,13 @@ can-slcan
 
 SLCAN configuration: CANFD0 and CANFD3 are the network interfaces ``can0``
 (J2) and ``can3`` (J3), with the ``slcan`` tool on SCI1 (``/dev/ttyS1``).
+nsh-spi
+-------
+
+NuttShell configuration for SPI-B loopback testing on channel 0 only.
+SPI-B channel 0 is configured as a master at 1 MHz, mode 0, 8-bit words.
+The ``spislv`` and ``spitool`` applications are included for interactive
+loopback verification.  Only channel 0 can be tested on this board.
 
 nsh-xspi
 --------
@@ -953,12 +1248,29 @@ Enables ``CONFIG_RZV2H_QSPI`` with an ``N25QXXX`` MTD flash driver,
 mounted as a single flat LittleFS volume at ``/mnt/qspi``. Partitioning
 (``CONFIG_MTD_PARTITION``) and syslog redirection
 (``CONFIG_RZV2H_RDK_QSPI_SYSLOG_FILE``) are optional features (see above) not
+(``CONFIG_RZV2H_QSPI_SYSLOG_FILE``) are optional features (see above) not
 enabled by this defconfig. As with the other configurations, there is no
 working console driver yet, so this is intended for bring-up validation
 with a debugger.
+
+pwm
+---
+
+PWM configuration enabling GPT6 with the ``pwm`` application for
+interactive frequency and duty-cycle testing.  The channel is registered
+as ``/dev/pwm6`` at boot.
 
 alarm
 -----
 
 NSH + RTC alarm example: enables RTC with alarm support and the
 ``apps/examples/alarm`` application.
+
+nsh-openamp
+-----------
+
+NuttShell configuration for testing RPMsg between Linux on CA55 and NuttX
+on CR8_0. It enables channel-1 RPTUN and the ``rpmsg-service-1`` echo
+endpoint. This RDK preset generates single uboot images for U-Boot and
+uses SCI0 for the console. See the OpenAMP section above for setup, boot,
+and test instructions.

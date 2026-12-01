@@ -37,6 +37,7 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/list.h>
+#include <nuttx/nuttx.h>
 #include <nuttx/wqueue.h>
 #include <nuttx/kthread.h>
 #include <nuttx/semaphore.h>
@@ -98,6 +99,23 @@ struct lp_wqueue_s g_lpwork;
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: work_post
+ *
+ * Description:
+ *   Post a semaphore count times.  The caller must not hold wqueue->lock:
+ *   nxsem_post() can enter the critical section.
+ *
+ ****************************************************************************/
+
+static inline_function void work_post(FAR sem_t *sem, unsigned int count)
+{
+  while (count-- > 0)
+    {
+      nxsem_post(sem);
+    }
+}
+
+/****************************************************************************
  * Name: work_dispatch
  *
  * Description:
@@ -120,10 +138,13 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
   FAR struct work_s *work;
   FAR struct work_s *next;
   unsigned int count = 0;
+  unsigned int nwake = 0;
+  unsigned int nwait = 0;
   clock_t      ticks = clock_systime_ticks();
   irqstate_t   flags;
   worker_t     worker;
   FAR void    *arg;
+  bool         exit = false;
 
   /* And check first entry in the work queue. Since we have disabled
    * interrupts we know:  (1) we will not be suspended unless we do
@@ -142,7 +163,7 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
    * there might be expired work in the pending queue.
    */
 
-  if (!WDOG_ISACTIVE(&wqueue->timer))
+  if (!work_timer_isactive(wqueue))
     {
       /* Wake up the worker thread once there is expired work.
        * If some worker threads are busy, here the callback will
@@ -160,8 +181,7 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
 
           if (!clock_compare(work->qtime, ticks))
             {
-              wd_start_abstick(&wqueue->timer, work->qtime,
-                               work_timer_expired, (wdparm_t)wqueue);
+              work_timer_start(wqueue, work->qtime);
               break;
             }
 
@@ -172,12 +192,12 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
 
           /* Note that the thread execution this function is also
            * a worker thread, which has already been woken up by the timer.
-           * So only `count - 1` semaphore will be posted.
+           * So only `count - 1` semaphore will be posted, after the unlock.
            */
 
           if (count++ > 0)
             {
-              nxsem_post(&wqueue->sem);
+              nwake++;
             }
         }
     }
@@ -208,6 +228,14 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
 
       spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
 
+      /* Wake up the other workers and the waiters of the previous work
+       * without the queue lock.  This worker keeps the queue alive.
+       */
+
+      work_post(&wqueue->sem, nwake);
+      work_post(&kworker->wait, nwait);
+      nwake = 0;
+
       /* Do the work.  Re-enable interrupts while the work is being
        * performed... we don't have any idea how long this will take!
        */
@@ -221,23 +249,53 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
 
       kworker->work = running;
 
-      /* Check if someone is waiting, if so, wakeup it */
+      /* Check if someone is waiting, if so, wake them up later */
 
-      while (kworker->wait_count > 0)
-        {
-          kworker->wait_count--;
-          nxsem_post(&kworker->wait);
-        }
+      nwait = kworker->wait_count;
+      kworker->wait_count = 0;
 
       if (wqueue->exit)
         {
-          spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
-          return true;
+          exit = true;
+          break;
         }
     }
 
   spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
-  return false;
+
+  work_post(&wqueue->sem, nwake);
+  work_post(&kworker->wait, nwait);
+  return exit;
+}
+
+/****************************************************************************
+ * Name: work_loop
+ *
+ * Description:
+ *   Run the work of a queue on one of its workers until the queue is
+ *   stopped, then release the worker slot.
+ *
+ ****************************************************************************/
+
+static void work_loop(FAR struct kwork_wqueue_s *wqueue,
+                      FAR struct kworker_s *kworker)
+{
+  irqstate_t flags;
+
+  while (!work_dispatch(wqueue, kworker))
+    {
+      /* Wait for the semaphore to be posted by the wqueue timer. */
+
+      nxsem_wait_uninterruptible(&wqueue->sem);
+    }
+
+  flags = spin_lock_irqsave_nopreempt(&wqueue->lock);
+  kworker->pid = INVALID_PROCESS_ID;
+  spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+
+  /* Last access: work_queue_stop() returns once exsem is posted */
+
+  nxsem_post(&wqueue->exsem);
 }
 
 /****************************************************************************
@@ -274,14 +332,7 @@ static int work_thread(int argc, FAR char *argv[])
   kworker = (FAR struct kworker_s *)
             ((uintptr_t)strtoul(argv[2], NULL, 16));
 
-  while (!work_dispatch(wqueue, kworker))
-    {
-      /* Wait for the semaphore to be posted by the wqueue timer. */
-
-      nxsem_wait_uninterruptible(&wqueue->sem);
-    }
-
-  nxsem_post(&wqueue->exsem);
+  work_loop(wqueue, kworker);
   return OK;
 }
 
@@ -314,7 +365,6 @@ static int work_thread_create(FAR const char *name, int priority,
   char arg1[32];
   irqstate_t flags;
   int created = 0;
-  int initialized = 0;
   int wndx;
   int pid;
   FAR void *stack = NULL;
@@ -327,9 +377,6 @@ static int work_thread_create(FAR const char *name, int priority,
 
   for (wndx = 0; wndx < wqueue->nthreads; wndx++)
     {
-      nxsem_init(&worker[wndx].wait, 0, 0);
-      initialized++;
-
       snprintf(arg0, sizeof(arg0), "%p", wqueue);
       snprintf(arg1, sizeof(arg1), "%p", &worker[wndx]);
       argv[0] = arg0;
@@ -381,10 +428,9 @@ errout_with_threads:
       nxsem_wait_uninterruptible(&wqueue->exsem);
     }
 
-  for (wndx = 0; wndx < initialized; wndx++)
+  for (wndx = 0; wndx < created; wndx++)
     {
       worker[wndx].pid = INVALID_PROCESS_ID;
-      nxsem_destroy(&worker[wndx].wait);
     }
 
   nxsem_reset(&wqueue->sem, 0);
@@ -431,13 +477,27 @@ void work_queue_dispatch(FAR struct kwork_wqueue_s *wqueue)
  * Name: work_timer_expired
  *
  * Description:
- *   The wqueue timer callback.
+ *   The wqueue timer callback.  It runs without wqueue->lock.
  *
  * Input Parameters:
- *   arg  - The work queue.
+ *   arg/timer - The timer of the work queue.
  *
  ****************************************************************************/
 
+#ifdef CONFIG_HRTIMER
+uint64_t work_timer_expired(FAR const hrtimer_t *timer, uint64_t expired)
+{
+  FAR struct kwork_wqueue_s *wq =
+    container_of(timer, struct kwork_wqueue_s, timer);
+
+  UNUSED(expired);
+
+  /* Wake up at least one worker thread to dispatch the expired work. */
+
+  nxsem_post(&wq->sem);
+  return 0;
+}
+#else
 void work_timer_expired(wdparm_t arg)
 {
   /* The work time expired callback will wake up at least one worker thread
@@ -447,6 +507,199 @@ void work_timer_expired(wdparm_t arg)
   FAR struct kwork_wqueue_s *wq = (FAR struct kwork_wqueue_s *)arg;
 
   nxsem_post(&wq->sem);
+}
+#endif
+
+/****************************************************************************
+ * Name: work_queue_alloc
+ *
+ * Description:
+ *   Allocate a custom work queue with nthreads worker slots and no worker.
+ *
+ ****************************************************************************/
+
+static FAR struct kwork_wqueue_s *work_queue_alloc(int nthreads)
+{
+  FAR struct kwork_wqueue_s *wqueue;
+  FAR struct kworker_s *worker;
+  int wndx;
+
+  if (nthreads < 1 ||
+      nthreads > (SIZE_MAX - sizeof(*wqueue)) / sizeof(struct kworker_s))
+    {
+      return NULL;
+    }
+
+  /* Allocate a new work queue */
+
+  wqueue = kmm_zalloc(sizeof(struct kwork_wqueue_s) +
+                      nthreads * sizeof(struct kworker_s));
+  if (wqueue == NULL)
+    {
+      return NULL;
+    }
+
+  /* Initialize the work queue structure */
+
+  list_initialize(&wqueue->expired);
+  list_initialize(&wqueue->pending);
+  wqueue->timer.func = NULL;
+  nxsem_init(&wqueue->sem, 0, 0);
+  nxsem_init(&wqueue->exsem, 0, 0);
+  wqueue->nthreads = nthreads;
+  wqueue->dynamic = true;
+  spin_lock_init(&wqueue->lock);
+
+  worker = wq_get_worker(wqueue);
+  for (wndx = 0; wndx < nthreads; wndx++)
+    {
+      worker[wndx].pid = INVALID_PROCESS_ID;
+      nxsem_init(&worker[wndx].wait, 0, 0);
+    }
+
+  return wqueue;
+}
+
+/****************************************************************************
+ * Name: work_queue_release
+ *
+ * Description:
+ *   Release a custom work queue that no worker uses any more.
+ *
+ ****************************************************************************/
+
+static void work_queue_release(FAR struct kwork_wqueue_s *wqueue)
+{
+  FAR struct kworker_s *worker = wq_get_worker(wqueue);
+  int wndx;
+
+  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
+    {
+      nxsem_destroy(&worker[wndx].wait);
+    }
+
+  nxsem_destroy(&wqueue->sem);
+  nxsem_destroy(&wqueue->exsem);
+  kmm_free(wqueue);
+}
+
+/****************************************************************************
+ * Name: work_queue_check
+ *
+ * Description:
+ *   Check that a custom work queue may be stopped by the calling thread.
+ *
+ ****************************************************************************/
+
+static int work_queue_check(FAR struct kwork_wqueue_s *wqueue)
+{
+  FAR struct kworker_s *worker;
+  pid_t self;
+  int wndx;
+
+  if (wqueue == NULL || !wqueue->dynamic)
+    {
+      return -EINVAL;
+    }
+
+  worker = wq_get_worker(wqueue);
+  self = nxsched_gettid();
+
+  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
+    {
+      if (worker[wndx].pid == self)
+        {
+          return -EDEADLK;
+        }
+    }
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: work_queue_halt
+ *
+ * Description:
+ *   Discard the queued work and wait until the workers have left the work
+ *   loop.  Return -EALREADY if the queue was already stopped.
+ *
+ ****************************************************************************/
+
+static int work_queue_halt(FAR struct kwork_wqueue_s *wqueue)
+{
+  FAR struct kworker_s *worker = wq_get_worker(wqueue);
+  FAR struct work_s *work;
+  FAR struct work_s *next;
+  irqstate_t flags;
+  int nworkers = 0;
+  int wndx;
+
+  /* Mark the work queue as exiting and return all queued work structures
+   * to their owners.
+   */
+
+  flags = spin_lock_irqsave_nopreempt(&wqueue->lock);
+
+  if (wqueue->exit)
+    {
+      spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+      return -EALREADY;
+    }
+
+  wqueue->exit = true;
+
+  list_for_every_entry_safe(&wqueue->expired, work, next,
+                            struct work_s, node)
+    {
+      list_delete(&work->node);
+      work->worker = NULL;
+    }
+
+  list_for_every_entry_safe(&wqueue->pending, work, next,
+                            struct work_s, node)
+    {
+      list_delete(&work->node);
+      work->worker = NULL;
+    }
+
+  /* Only the workers that are in the loop now will post exsem */
+
+  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
+    {
+      if (worker[wndx].pid != INVALID_PROCESS_ID)
+        {
+          nworkers++;
+        }
+    }
+
+  spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+
+  /* Stop delayed dispatch after new submissions have been disabled, and
+   * wait for the timer callback and the posts of work_queue().
+   */
+
+  work_timer_cancel_sync(wqueue);
+
+#ifdef CONFIG_SMP
+  while (atomic_read(&wqueue->nposting) != 0)
+    {
+      nxsched_usleep(USEC_PER_TICK);
+    }
+#endif
+
+  /* Queue a exit work for all threads */
+
+  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
+    {
+      nxsem_post(&wqueue->sem);
+    }
+
+  while (nworkers-- > 0)
+    {
+      nxsem_wait_uninterruptible(&wqueue->exsem);
+    }
+
+  return OK;
 }
 
 /****************************************************************************
@@ -476,40 +729,23 @@ FAR struct kwork_wqueue_s *work_queue_create(FAR const char *name,
   FAR struct kwork_wqueue_s *wqueue;
   int ret;
 
-  if (name == NULL || stack_size <= 0 || nthreads < 1 ||
-      nthreads > (SIZE_MAX - sizeof(*wqueue)) / sizeof(struct kworker_s))
+  if (name == NULL || stack_size <= 0)
     {
       return NULL;
     }
 
-  /* Allocate a new work queue */
-
-  wqueue = kmm_zalloc(sizeof(struct kwork_wqueue_s) +
-                      nthreads * sizeof(struct kworker_s));
+  wqueue = work_queue_alloc(nthreads);
   if (wqueue == NULL)
     {
       return NULL;
     }
-
-  /* Initialize the work queue structure */
-
-  list_initialize(&wqueue->expired);
-  list_initialize(&wqueue->pending);
-  wqueue->timer.func = NULL;
-  nxsem_init(&wqueue->sem, 0, 0);
-  nxsem_init(&wqueue->exsem, 0, 0);
-  wqueue->nthreads = nthreads;
-  wqueue->dynamic = true;
-  spin_lock_init(&wqueue->lock);
 
   /* Create the work queue thread pool */
 
   ret = work_thread_create(name, priority, stack_addr, stack_size, wqueue);
   if (ret < 0)
     {
-      nxsem_destroy(&wqueue->sem);
-      nxsem_destroy(&wqueue->exsem);
-      kmm_free(wqueue);
+      work_queue_release(wqueue);
       return NULL;
     }
 
@@ -517,11 +753,121 @@ FAR struct kwork_wqueue_s *work_queue_create(FAR const char *name,
 }
 
 /****************************************************************************
+ * Name: work_queue_init
+ *
+ * Description:
+ *   Create a custom work queue without workers.  Up to nthreads threads
+ *   that the caller creates then serve it with work_queue_run().
+ *
+ * Input Parameters:
+ *   nthreads - Number of threads that may serve the queue
+ *
+ * Returned Value:
+ *   The work queue handle returned on success.  Otherwise, NULL
+ *
+ ****************************************************************************/
+
+FAR struct kwork_wqueue_s *work_queue_init(int nthreads)
+{
+  return work_queue_alloc(nthreads);
+}
+
+/****************************************************************************
+ * Name: work_queue_run
+ *
+ * Description:
+ *   Serve a queue created by work_queue_init() on the calling thread until
+ *   the queue is stopped.
+ *
+ * Input Parameters:
+ *   wqueue - The work queue handle
+ *
+ * Returned Value:
+ *   Zero after the queue was stopped, a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int work_queue_run(FAR struct kwork_wqueue_s *wqueue)
+{
+  FAR struct kworker_s *worker;
+  irqstate_t flags;
+  int wndx;
+
+  if (wqueue == NULL)
+    {
+      return -EINVAL;
+    }
+
+  worker = wq_get_worker(wqueue);
+
+  flags = spin_lock_irqsave_nopreempt(&wqueue->lock);
+
+  if (wqueue->exit)
+    {
+      spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+      return -ESHUTDOWN;
+    }
+
+  /* Take a free worker slot.  All the slots of a queue of
+   * work_queue_create() are taken.
+   */
+
+  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
+    {
+      if (worker[wndx].pid == INVALID_PROCESS_ID)
+        {
+          break;
+        }
+    }
+
+  if (wndx == wqueue->nthreads)
+    {
+      spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+      return -EBUSY;
+    }
+
+  worker[wndx].pid = nxsched_gettid();
+  spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+
+  work_loop(wqueue, &worker[wndx]);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: work_queue_stop
+ *
+ * Description:
+ *   Stop a custom work queue: discard the queued work and wait until the
+ *   workers have left the work loop.  The queue memory stays valid until
+ *   work_queue_free().
+ *
+ * Input Parameters:
+ *  wqueue - The custom work queue handle
+ *
+ * Returned Value:
+ *   Zero on success, a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int work_queue_stop(FAR struct kwork_wqueue_s *wqueue)
+{
+  int ret;
+
+  ret = work_queue_check(wqueue);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  return work_queue_halt(wqueue);
+}
+
+/****************************************************************************
  * Name: work_queue_free
  *
  * Description:
- *   Destroy a custom work queue.  All worker threads are stopped and the
- *   queue is freed.  The handle is invalid after this function returns.
+ *   Destroy a custom work queue.  The queue is stopped if it was not yet,
+ *   and then freed.  The handle is invalid after this function returns.
  *
  * Input Parameters:
  *  wqueue - The custom work queue handle
@@ -533,78 +879,16 @@ FAR struct kwork_wqueue_s *work_queue_create(FAR const char *name,
 
 int work_queue_free(FAR struct kwork_wqueue_s *wqueue)
 {
-  FAR struct work_s *work;
-  FAR struct work_s *next;
-  FAR struct kworker_s *worker;
-  irqstate_t flags;
-  pid_t self;
-  int wndx;
+  int ret;
 
-  if (wqueue == NULL || !wqueue->dynamic)
+  ret = work_queue_check(wqueue);
+  if (ret < 0)
     {
-      return -EINVAL;
+      return ret;
     }
 
-  worker = wq_get_worker(wqueue);
-  self = nxsched_gettid();
-
-  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
-    {
-      if (worker[wndx].pid == self)
-        {
-          return -EDEADLK;
-        }
-    }
-
-  /* Mark the work queue as exiting and return all queued work structures
-   * to their owners before the queue storage is released.
-   */
-
-  flags = spin_lock_irqsave_nopreempt(&wqueue->lock);
-
-  wqueue->exit = true;
-
-  list_for_every_entry_safe(&wqueue->expired, work, next,
-                            struct work_s, node)
-    {
-      list_delete(&work->node);
-      work->worker = NULL;
-    }
-
-  list_for_every_entry_safe(&wqueue->pending, work, next,
-                            struct work_s, node)
-    {
-      list_delete(&work->node);
-      work->worker = NULL;
-    }
-
-  spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
-
-  /* Stop delayed dispatch after new submissions have been disabled. */
-
-  wd_cancel(&wqueue->timer);
-
-  /* Queue a exit work for all threads */
-
-  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
-    {
-      nxsem_post(&wqueue->sem);
-    }
-
-  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
-    {
-      nxsem_wait_uninterruptible(&wqueue->exsem);
-    }
-
-  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
-    {
-      nxsem_destroy(&worker[wndx].wait);
-    }
-
-  nxsem_destroy(&wqueue->sem);
-  nxsem_destroy(&wqueue->exsem);
-  kmm_free(wqueue);
-
+  work_queue_halt(wqueue);
+  work_queue_release(wqueue);
   return OK;
 }
 
@@ -714,6 +998,13 @@ int work_queue_setpriority_wq(FAR struct kwork_wqueue_s *wqueue,
 
       for (i = 0; i < wqueue->nthreads; i++)
         {
+          /* Skip the slots that no work_queue_run() thread took */
+
+          if (worker[i].pid == INVALID_PROCESS_ID)
+            {
+              continue;
+            }
+
           param.sched_priority = priority;
           ret = nxsched_set_param(worker[i].pid, &param);
           if (ret < 0)
@@ -743,16 +1034,28 @@ int work_queue_setpriority(int qid, int priority)
 
 void work_initialize(void)
 {
+#if defined(CONFIG_SCHED_HPWORK) || defined(CONFIG_SCHED_LPWORK)
+  int wndx;
+#endif
+
 #ifdef CONFIG_SCHED_HPWORK
   list_initialize(&g_hpwork.wq.expired);
   list_initialize(&g_hpwork.wq.pending);
   g_hpwork.wq.nthreads = CONFIG_SCHED_HPNTHREADS;
+  for (wndx = 0; wndx < CONFIG_SCHED_HPNTHREADS; wndx++)
+    {
+      nxsem_init(&g_hpwork.worker[wndx].wait, 0, 0);
+    }
 #endif
 
 #ifdef CONFIG_SCHED_LPWORK
   list_initialize(&g_lpwork.wq.expired);
   list_initialize(&g_lpwork.wq.pending);
   g_lpwork.wq.nthreads = CONFIG_SCHED_LPNTHREADS;
+  for (wndx = 0; wndx < CONFIG_SCHED_LPNTHREADS; wndx++)
+    {
+      nxsem_init(&g_lpwork.worker[wndx].wait, 0, 0);
+    }
 #endif
 }
 

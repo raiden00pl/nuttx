@@ -62,9 +62,16 @@ ifeq ($(CONFIG_RZV2H_QSPI),y)
 CSRCS += rzv2h_qspi.c
 endif
 
+ifeq ($(CONFIG_RZV2H_RPTUN),y)
+CSRCS += rzv2h_rptun.c rzv2h_rsctable.c
+endif
 ############################################################################
 # Peripheral driver initialization
 ############################################################################
+
+ifeq ($(CONFIG_RZV2H_GBETH),y)
+CSRCS += rzv2h_gbeth.c
+endif
 
 ############################################################################
 # Example applications
