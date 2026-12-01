@@ -221,6 +221,16 @@ endchoice # SE05x debug log level
 
 endif #DEV_SE05X
 
+config DEV_ATECC608
+	bool "Enable Microchip ATECC608 secure element"
+	depends on I2C
+	depends on CRYPTO
+	default n
+	---help---
+		Enable the /dev/atecc608 character device for the Microchip
+		ATECC608 secure element: random numbers from its TRNG, serial
+		number and revision.
+
 config DEV_RNG90
 	bool "Enable Microchip RNG90 TRNG"
 	depends on I2C
