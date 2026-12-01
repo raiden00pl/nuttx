@@ -14,6 +14,7 @@ Power-related Drivers
   battery/ltc4013.rst
   battery/max1726x.rst
   battery/npm1100.rst
+  battery/pf1550.rst
   battery/axp2101.rst
 
 .. toctree::
