@@ -153,6 +153,26 @@ Without them Wi-Fi is not started::
   nsh> wapi essid wlan0 <ssid> 1
   nsh> renew wlan0
 
+Bluetooth
+=========
+
+The Murata 1DX Bluetooth is on UART7 (PA15/PF6/PF8/PF9 with RTS/CTS),
+BT_REG_ON is PJ12.  ``CONFIG_BLUETOOTH_BCM4343X`` loads the patch file and
+registers ``bnep0``.  ``CONFIG_PORTENTAH7_BT_UART`` selects the UART7 device
+(``/dev/ttyS1`` by default).
+
+The patch file is not part of NuttX.  Get
+``BCM43430A1_001.002.009.0159.0528.1DX.hcd`` from the Murata
+``cyw-bt-patch`` repository (Cypress license) and set its absolute path in
+``CONFIG_PORTENTAH7_BT_FIRMWARE``.  Without it Bluetooth is not started::
+
+  nsh> bt bnep0 info
+  nsh> bt bnep0 scan start
+  nsh> bt bnep0 scan stop
+  nsh> bt bnep0 scan get
+
+The controller uses the default BD address ``43:43:A1:12:1F:AC``.
+
 Debugging over Ethernet
 =======================
 
@@ -212,5 +232,5 @@ machine_control_cm7
 -------------------
 
 NSH on the USB console with the Portenta Machine Control carrier I/O,
-Ethernet and Wi-Fi.
+Ethernet, Wi-Fi and Bluetooth.
 Configuration dedicated for CM7 core.
