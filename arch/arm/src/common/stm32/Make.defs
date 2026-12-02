@@ -185,6 +185,14 @@ ifeq ($(CONFIG_STM32_SDMMC)$(CONFIG_STM32_HAVE_IP_SDMMC_V2),yy)
 CHIP_CSRCS += stm32_sdmmc_v2.c
 endif
 
+ifneq ($(CONFIG_STM32_USB)$(CONFIG_STM32_USBFS),)
+ifneq ($(filter y,$(CONFIG_STM32_HAVE_IP_USBDEV_M0_V1) \
+            $(CONFIG_STM32_HAVE_IP_USBDEV_M0_V2) \
+            $(CONFIG_STM32_HAVE_IP_USBDEV_M3M4_V1)),)
+CHIP_CSRCS += stm32_usbdev_m0_v1.c
+endif
+endif
+
 ifeq ($(CONFIG_STM32_HAVE_IP_OTG_V2),y)
 ifneq ($(CONFIG_STM32_OTGFS_USBDEV)$(CONFIG_STM32_OTGHS_USBDEV),)
 CHIP_CSRCS += stm32_otgdev_v2.c
@@ -330,16 +338,6 @@ endif
 
 
 ifeq ($(CONFIG_USBDEV),y)
-ifeq ($(CONFIG_STM32_USB),y)
-ifeq ($(CONFIG_STM32_HAVE_IP_USBDEV_M3M4_V1),y)
-CHIP_CSRCS += stm32_usbdev_m3m4_v1.c
-endif
-endif
-ifeq ($(CONFIG_STM32_USBFS),y)
-ifeq ($(CONFIG_STM32_HAVE_IP_USBFS_M3M4_V1),y)
-CHIP_CSRCS += stm32_usbfs_m3m4_v1.c
-endif
-endif
 ifeq ($(CONFIG_STM32_OTGFS),y)
 ifeq ($(CONFIG_STM32_HAVE_IP_OTGFS_M3M4_V1),y)
 CHIP_CSRCS += stm32_otgfsdev_m3m4_v1.c
@@ -577,13 +575,6 @@ endif
 
 ifeq ($(CONFIG_STM32_HAVE_HSI48),y)
 CHIP_CSRCS += stm32_hsi48_m0_v1.c
-endif
-
-ifeq ($(CONFIG_STM32_USB),y)
-ifneq ($(filter y,$(CONFIG_STM32_HAVE_IP_USBDEV_M0_V1) \
-            $(CONFIG_STM32_HAVE_IP_USBDEV_M0_V2)),)
-CHIP_CSRCS += stm32_usbdev_m0_v1.c
-endif
 endif
 
 ifeq ($(CONFIG_STM32_I2C),y)

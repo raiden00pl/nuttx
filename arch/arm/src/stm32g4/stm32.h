@@ -58,7 +58,8 @@
 #include "stm32_spi.h"
 #include "stm32_i2s.h"
 #include "stm32_uart.h"
-#if defined(CONFIG_USBDEV) && defined(CONFIG_STM32_USB)
+#if defined(CONFIG_USBDEV) && \
+    (defined(CONFIG_STM32_USB) || defined(CONFIG_STM32_USBFS))
 #  include "stm32_usbdev.h"
 #endif
 #include "stm32_wdg.h"

@@ -1021,6 +1021,18 @@ static void stm32_stdclockconfig(void)
   regval |= RCC_CCIPR_ADC345SEL_PLLP;
   putreg32(regval, STM32_RCC_CCIPR);
 #endif
+
+#if defined(CONFIG_STM32_USB) || defined(CONFIG_STM32_USBFS)
+  /* USB runs from HSI48 (CLK48SEL is not changed, 0 = HSI48) */
+
+  regval  = getreg32(STM32_RCC_CRRCR);
+  regval |= RCC_CRRCR_HSI48ON;
+  putreg32(regval, STM32_RCC_CRRCR);
+
+  while ((getreg32(STM32_RCC_CRRCR) & RCC_CRRCR_HSI48RDY) == 0)
+    {
+    }
+#endif
 }
 
 /****************************************************************************

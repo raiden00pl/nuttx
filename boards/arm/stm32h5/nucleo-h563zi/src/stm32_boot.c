@@ -29,6 +29,7 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/board.h>
+#include <nuttx/usb/usbdev.h>
 
 #include "arm_internal.h"
 #include "nucleo-h563zi.h"
@@ -59,6 +60,12 @@ void stm32_board_initialize(void)
   board_autoled_initialize();
 #endif
 }
+
+#if defined(CONFIG_STM32_USBFS) && defined(CONFIG_USBDEV)
+void stm32_usbsuspend(struct usbdev_s *dev, bool resume)
+{
+}
+#endif
 
 /****************************************************************************
  * Name: board_late_initialize

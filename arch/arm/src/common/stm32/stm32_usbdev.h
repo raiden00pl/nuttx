@@ -59,9 +59,9 @@ extern "C"
  * Name:  stm32_usbpullup
  *
  * Description:
- *  If USB is supported and the board supports a pullup via GPIO
- *  (for USB software connect and disconnect), then the board software must
- *  provide stm32_pullup.
+ *  Parts without an embedded DP pull-up (no BCDR) need a pull-up driven by
+ *  the board for USB software connect and disconnect.  The board software
+ *  must then provide stm32_usbpullup.
  *  See include/nuttx/usb/usbdev.h for additional description of this method.
  *
  ****************************************************************************/

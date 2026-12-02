@@ -93,11 +93,6 @@ bool stm32_usb_pullup_enabled(void)
   return (getreg16(STM32_USB_BCDR) & USB_BCDR_DPPU) != 0;
 }
 
-int stm32_usbpullup(FAR struct usbdev_s *dev, bool enable)
-{
-  return stm32_usb_setpullup(enable);
-}
-
 void stm32_usbsuspend(FAR struct usbdev_s *dev, bool resume)
 {
 }

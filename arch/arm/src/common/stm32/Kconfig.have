@@ -1189,9 +1189,6 @@ config STM32_HAVE_IP_USBDEV_M3M4_V1
 config STM32_HAVE_USBFS
 	bool
 
-config STM32_HAVE_IP_USBFS_M3M4_V1
-	bool
-
 config STM32_HAVE_OTGFS
 	bool
 

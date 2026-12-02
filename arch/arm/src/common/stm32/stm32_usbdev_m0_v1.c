@@ -48,15 +48,19 @@
 #include <nuttx/usb/usbdev_trace.h>
 
 #include <nuttx/irq.h>
+#include <arch/board/board.h>
 
 #include "arm_internal.h"
-#include "hardware/stm32_rcc.h"
 #include "hardware/stm32_usbdev.h"
-#include "stm32_gpio.h"
-#include "stm32_pwr.h"
+#include "stm32.h"
 #include "stm32_usbdev.h"
 
-#if defined(CONFIG_USBDEV) && defined(CONFIG_STM32_USB)
+#ifdef CONFIG_STM32_STM32F30XX
+#  include "stm32_syscfg.h"
+#endif
+
+#if defined(CONFIG_USBDEV) && \
+    (defined(CONFIG_STM32_USB) || defined(CONFIG_STM32_USBFS))
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -70,6 +74,45 @@
 
 #ifndef CONFIG_USBDEV_SETUP_MAXDATASIZE
 #  define CONFIG_USBDEV_SETUP_MAXDATASIZE CONFIG_USBDEV_EP0_MAXSIZE
+#endif
+
+/* USB interrupts.  Parts with HP and LP lines get both attached to the
+ * same handler.  On F30x the lines can be remapped away from CAN.
+ */
+
+#if defined(STM32_IRQ_USBLP_1)
+#  ifdef CONFIG_STM32_USB_ITRMP
+#    define STM32_USB_IRQ     STM32_IRQ_USBLP_2
+#    define STM32_USB_HPIRQ   STM32_IRQ_USBHP_2
+#  else
+#    define STM32_USB_IRQ     STM32_IRQ_USBLP_1
+#    define STM32_USB_HPIRQ   STM32_IRQ_USBHP_1
+#  endif
+#elif defined(STM32_IRQ_USBLP)
+#  define STM32_USB_IRQ       STM32_IRQ_USBLP
+#  define STM32_USB_HPIRQ     STM32_IRQ_USBHP
+#elif defined(STM32_IRQ_USB_FS)
+#  define STM32_USB_IRQ       STM32_IRQ_USB_FS
+#else
+#  define STM32_USB_IRQ       STM32_IRQ_USB
+#endif
+
+/* USB peripheral reset bit */
+
+#if defined(RCC_APB1RSTR_USBRST)
+#  define STM32_RCC_USBRSTR   STM32_RCC_APB1RSTR
+#  define RCC_USBRSTR_USBRST  RCC_APB1RSTR_USBRST
+#elif defined(RCC_APB1RSTR1_USBRST)
+#  define STM32_RCC_USBRSTR   STM32_RCC_APB1RSTR1
+#  define RCC_USBRSTR_USBRST  RCC_APB1RSTR1_USBRST
+#elif defined(RCC_APB1RSTR1_USBFSRST)
+#  define STM32_RCC_USBRSTR   STM32_RCC_APB1RSTR1
+#  define RCC_USBRSTR_USBRST  RCC_APB1RSTR1_USBFSRST
+#elif defined(RCC_APB2RSTR_USBRST)
+#  define STM32_RCC_USBRSTR   STM32_RCC_APB2RSTR
+#  define RCC_USBRSTR_USBRST  RCC_APB2RSTR_USBRST
+#else
+#  error "Unknown USB reset bit"
 #endif
 
 /* Extremely detailed register debug that you would normally never want
@@ -494,6 +537,11 @@ static void   stm32_freeep(struct usbdev_s *dev, struct usbdev_ep_s *ep);
 static int    stm32_getframe(struct usbdev_s *dev);
 static int    stm32_wakeup(struct usbdev_s *dev);
 static int    stm32_selfpowered(struct usbdev_s *dev, bool selfpowered);
+#ifdef STM32_USB_HAVE_DPPU
+static int    stm32_pullup(struct usbdev_s *dev, bool enable);
+#else
+#  define stm32_pullup stm32_usbpullup
+#endif
 
 /* Initialization/Reset *****************************************************/
 
@@ -530,7 +578,7 @@ static const struct usbdev_ops_s g_devops =
   .getframe    = stm32_getframe,
   .wakeup      = stm32_wakeup,
   .selfpowered = stm32_selfpowered,
-  .pullup      = stm32_usbpullup,
+  .pullup      = stm32_pullup,
 };
 
 /****************************************************************************
@@ -1174,10 +1222,11 @@ static void stm32_copytopma(const uint8_t *buffer,
 
   /* Copy loop.  Source=user buffer, Dest=packet memory */
 
-  dest = (uint16_t *)(STM32_USBRAM_BASE + (uint32_t)pma);
+  dest = (uint16_t *)STM32_USB_PMA_ADDR(pma);
   while (nbytes >= 2)
     {
-      *dest++ = (uint16_t)buffer[0] | ((uint16_t)buffer[1] << 8);
+      *dest   = (uint16_t)buffer[0] | ((uint16_t)buffer[1] << 8);
+      dest   += 1 << STM32_USB_PMA_SHIFT;
       buffer += 2;
       nbytes -= 2;
     }
@@ -1220,10 +1269,11 @@ stm32_copyfrompma(uint8_t *buffer, uint16_t pma, uint16_t nbytes)
 
   /* Copy loop.  Source=packet memory, Dest=user buffer */
 
-  src = (uint16_t *)(STM32_USBRAM_BASE + (uint32_t)pma);
+  src = (uint16_t *)STM32_USB_PMA_ADDR(pma);
   while (nbytes >= 2)
     {
-      value     = *src++;
+      value     = *src;
+      src      += 1 << STM32_USB_PMA_SHIFT;
       *buffer++ = (uint8_t)value;
       *buffer++ = (uint8_t)(value >> 8);
       nbytes   -= 2;
@@ -3657,6 +3707,35 @@ static int stm32_selfpowered(struct usbdev_s *dev, bool selfpowered)
 }
 
 /****************************************************************************
+ * Name: stm32_pullup
+ ****************************************************************************/
+
+#ifdef STM32_USB_HAVE_DPPU
+static int stm32_pullup(struct usbdev_s *dev, bool enable)
+{
+  irqstate_t flags;
+  uint32_t regval;
+
+  usbtrace(TRACE_DEVPULLUP, (uint16_t)enable);
+
+  flags  = enter_critical_section();
+  regval = stm32_getreg(STM32_USB_BCDR);
+  if (enable)
+    {
+      regval |= USB_BCDR_DPPU;
+    }
+  else
+    {
+      regval &= ~USB_BCDR_DPPU;
+    }
+
+  stm32_putreg(regval, STM32_USB_BCDR);
+  leave_critical_section(flags);
+  return OK;
+}
+#endif
+
+/****************************************************************************
  * Initialization/Reset
  ****************************************************************************/
 
@@ -3769,8 +3848,8 @@ static void stm32_hwsetup(struct stm32_usbdev_s *priv)
 {
   int epno;
 
-#ifdef CONFIG_STM32_STM32G0
-  /* Enable the STM32G0 USB transceiver supply. */
+#if defined(CONFIG_STM32_STM32G0) || defined(CONFIG_ARCH_CHIP_STM32L4)
+  /* Enable the USB transceiver supply (VDDUSB). */
 
   stm32_pwr_enableusv(true);
 #endif
@@ -3785,7 +3864,7 @@ static void stm32_hwsetup(struct stm32_usbdev_s *priv)
    * host to enumerate us until the class driver is registered.
    */
 
-  stm32_usbpullup(&priv->usbdev, false);
+  stm32_pullup(&priv->usbdev, false);
 
   /* Initialize the device state structure.  NOTE: many fields
    * have the initial value of zero and, hence, are not explicitly
@@ -3866,14 +3945,14 @@ static void stm32_hwshutdown(struct stm32_usbdev_s *priv)
 
   /* Disconnect the device / disable the pull-up */
 
-  stm32_usbpullup(&priv->usbdev, false);
+  stm32_pullup(&priv->usbdev, false);
 
   /* Power down the USB controller */
 
   stm32_putreg(USB_CNTR_FRES | USB_CNTR_PDWN, STM32_USB_CNTR);
 
-#ifdef CONFIG_STM32_STM32G0
-  /* Disable the STM32G0 USB transceiver supply. */
+#if defined(CONFIG_STM32_STM32G0) || defined(CONFIG_ARCH_CHIP_STM32L4)
+  /* Disable the USB transceiver supply (VDDUSB). */
 
   stm32_pwr_enableusv(false);
 #endif
@@ -3906,20 +3985,51 @@ void arm_usbinitialize(void)
 
   usbtrace(TRACE_DEVINIT, 0);
 
-  /* Configure USB GPIO alternate function pins */
-#ifndef CONFIG_STM32_STM32L0
+#ifdef PWR_USBSCR_USB33DEN
+  /* Enable the VDDUSB voltage detector, wait for VDDUSB and mark it valid */
+
+  putreg32(PWR_USBSCR_USB33DEN, STM32_PWR_USBSCR);
+  while ((getreg32(STM32_PWR_VMSR) & PWR_VMSR_USB33RDY) == 0)
+    {
+    }
+
+  putreg32(PWR_USBSCR_USB33DEN | PWR_USBSCR_USB33SV, STM32_PWR_USBSCR);
+#endif
+
+  /* Configure USB GPIO alternate function pins.  F1 and L0 connect DM/DP
+   * to the transceiver when the USB is enabled.
+   */
+
+#if defined(GPIO_USB_DM) && !defined(CONFIG_STM32_STM32F10XX) && \
+    !defined(CONFIG_STM32_STM32L0)
   stm32_configgpio(GPIO_USB_DM);
   stm32_configgpio(GPIO_USB_DP);
 #endif
 
+#ifdef GPIO_USB_SOF
+  stm32_configgpio(GPIO_USB_SOF);
+#endif
+
   /* Reset the USB peripheral */
 
-  modifyreg32(STM32_RCC_APB1RSTR, 0, RCC_APB1RSTR_USBRST);
-  modifyreg32(STM32_RCC_APB1RSTR, RCC_APB1RSTR_USBRST, 0);
+  modifyreg32(STM32_RCC_USBRSTR, 0, RCC_USBRSTR_USBRST);
+  modifyreg32(STM32_RCC_USBRSTR, RCC_USBRSTR_USBRST, 0);
 
   /* Power up the USB controller, but leave it in the reset state */
 
   stm32_hwsetup(priv);
+
+#ifdef CONFIG_STM32_STM32F30XX
+  /* Route the USB interrupts to the remapped lines or the lines shared
+   * with CAN.
+   */
+
+#  ifdef CONFIG_STM32_USB_ITRMP
+  modifyreg32(STM32_SYSCFG_CFGR1, 0, SYSCFG_CFGR1_USB_ITRMP);
+#  else
+  modifyreg32(STM32_SYSCFG_CFGR1, SYSCFG_CFGR1_USB_ITRMP, 0);
+#  endif
+#endif
 
   /* Attach USB controller interrupt handlers.  The hardware will not be
    * initialized and interrupts will not be enabled until the class device
@@ -3927,12 +4037,21 @@ void arm_usbinitialize(void)
    * them when we need them later.
    */
 
-  if (irq_attach(STM32_IRQ_USB, stm32_usb_interrupt, priv) != 0)
+  if (irq_attach(STM32_USB_IRQ, stm32_usb_interrupt, priv) != 0)
     {
       usbtrace(TRACE_DEVERROR(STM32_TRACEERR_IRQREGISTRATION),
-               (uint16_t)STM32_IRQ_USB);
+               (uint16_t)STM32_USB_IRQ);
       goto errout;
     }
+
+#ifdef STM32_USB_HPIRQ
+  if (irq_attach(STM32_USB_HPIRQ, stm32_usb_interrupt, priv) != 0)
+    {
+      usbtrace(TRACE_DEVERROR(STM32_TRACEERR_IRQREGISTRATION),
+               (uint16_t)STM32_USB_HPIRQ);
+      goto errout;
+    }
+#endif
 
   return;
 
@@ -3967,8 +4086,12 @@ void arm_usbuninitialize(void)
 
   /* Disable and detach the USB IRQs */
 
-  up_disable_irq(STM32_IRQ_USB);
-  irq_detach(STM32_IRQ_USB);
+  up_disable_irq(STM32_USB_IRQ);
+  irq_detach(STM32_USB_IRQ);
+#ifdef STM32_USB_HPIRQ
+  up_disable_irq(STM32_USB_HPIRQ);
+  irq_detach(STM32_USB_HPIRQ);
+#endif
 
   if (priv->driver)
     {
@@ -4040,13 +4163,16 @@ int usbdev_register(struct usbdevclass_driver_s *driver)
 
       /* Enable USB controller interrupts at the NVIC */
 
-      up_enable_irq(STM32_IRQ_USB);
+      up_enable_irq(STM32_USB_IRQ);
+#ifdef STM32_USB_HPIRQ
+      up_enable_irq(STM32_USB_HPIRQ);
+#endif
 
       /* Enable pull-up to connect the device.  The host should enumerate
        * us some time after this
        */
 
-      stm32_usbpullup(&priv->usbdev, true);
+      stm32_pullup(&priv->usbdev, true);
       priv->usbdev.speed = USB_SPEED_FULL;
     }
 
@@ -4097,7 +4223,10 @@ int usbdev_unregister(struct usbdevclass_driver_s *driver)
 
   /* Disable USB controller interrupts (but keep them attached) */
 
-  up_disable_irq(STM32_IRQ_USB);
+  up_disable_irq(STM32_USB_IRQ);
+#ifdef STM32_USB_HPIRQ
+  up_disable_irq(STM32_USB_HPIRQ);
+#endif
 
   /* Put the hardware in an inactive state.  Then bring the hardware back up
    * in the reset state (this is probably not necessary, the stm32_reset()
@@ -4114,4 +4243,4 @@ int usbdev_unregister(struct usbdevclass_driver_s *driver)
   return OK;
 }
 
-#endif /* CONFIG_USBDEV && CONFIG_STM32_USB */
+#endif /* CONFIG_USBDEV && (CONFIG_STM32_USB || CONFIG_STM32_USBFS) */

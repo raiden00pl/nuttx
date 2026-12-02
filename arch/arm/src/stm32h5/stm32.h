@@ -51,6 +51,8 @@
 #include "stm32_rcc.h"
 #include "stm32_spi.h"
 #include "stm32_uart.h"
-#include "stm32_usbfs.h"
+#if defined(CONFIG_USBDEV) && defined(CONFIG_STM32_USBFS)
+#  include "stm32_usbdev.h"
+#endif
 
 #endif /* __ARCH_ARM_SRC_STM32H5_STM32_H */

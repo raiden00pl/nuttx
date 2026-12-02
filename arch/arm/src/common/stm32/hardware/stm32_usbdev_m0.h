@@ -30,11 +30,23 @@
 #include <nuttx/config.h>
 #include <chip.h>
 
-#ifdef CONFIG_STM32_HAVE_USBDEV
-
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
+
+/* Some families name the USB register and packet memory blocks USB_FS */
+
+#if !defined(STM32_USB_BASE) && defined(STM32_USB_FS_BASE)
+#  define STM32_USB_BASE             STM32_USB_FS_BASE
+#endif
+
+#if !defined(STM32_USBRAM_BASE) && defined(STM32_USB_SRAM_BASE)
+#  define STM32_USBRAM_BASE          STM32_USB_SRAM_BASE
+#endif
+
+#if !defined(STM32_USBRAM_BASE) && defined(STM32_USB_FS_RAM_BASE)
+#  define STM32_USBRAM_BASE          STM32_USB_FS_RAM_BASE
+#endif
 
 /* Register Offsets *********************************************************/
 
@@ -62,6 +74,29 @@
 #endif
 #define STM32_USB_LPMCSR_OFFSET      0x0054  /* LPM control and status register */
 #define STM32_USB_BCDR_OFFSET        0x0058  /* Battery charging detector */
+
+/* PMA access scheme.  With 1x16 access (USBDEV_M3M4_V1) each 16-bit PMA
+ * word occupies a 32-bit slot in the CPU address space.
+ */
+
+#ifdef CONFIG_STM32_HAVE_IP_USBDEV_M3M4_V1
+#  define STM32_USB_PMA_SHIFT        1
+#else
+#  define STM32_USB_PMA_SHIFT        0
+#endif
+
+/* Embedded DP pull-up in BCDR.  F30x parts with 2x16 PMA access have no
+ * BCDR.
+ */
+
+#if defined(CONFIG_STM32_HAVE_IP_USBDEV_M0_V2) || \
+    (defined(CONFIG_STM32_HAVE_IP_USBDEV_M0_V1) && \
+     !defined(CONFIG_STM32_STM32F30XX))
+#  define STM32_USB_HAVE_DPPU        1
+#endif
+
+#define STM32_USB_PMA_ADDR(a)        (STM32_USBRAM_BASE + \
+                                      ((uint32_t)(a) << STM32_USB_PMA_SHIFT))
 
 /* Buffer Descriptor Table (Relative to BTABLE address) */
 
@@ -113,7 +148,7 @@
 #  define STM32_USB_RX(ep)           STM32_USB_BTABLE_RADDR(ep,STM32_USB_RX_WOFFSET)
 #else
 #  define STM32_USB_BTABLE_ADDR(ep,o) \
-    (STM32_USBRAM_BASE + STM32_USB_BTABLE_RADDR(ep,o))
+    STM32_USB_PMA_ADDR(STM32_USB_BTABLE_RADDR(ep,o))
 #  define STM32_USB_ADDR_TX(ep)      STM32_USB_BTABLE_ADDR(ep,STM32_USB_ADDR_TX_WOFFSET)
 #  define STM32_USB_COUNT_TX(ep)     STM32_USB_BTABLE_ADDR(ep,STM32_USB_COUNT_TX_WOFFSET)
 #  define STM32_USB_ADDR_RX(ep)      STM32_USB_BTABLE_ADDR(ep,STM32_USB_ADDR_RX_WOFFSET)
@@ -276,5 +311,4 @@
 #define USB_COUNT_RX_NUM_BLOCK_MASK    (0x1f << USB_COUNT_RX_NUM_BLOCK_SHIFT)
 #define USB_COUNT_RX_MASK              (0x03ff << USB_COUNT_RX_SHIFT)
 
-#endif /* CONFIG_STM32_HAVE_USBDEV */
 #endif /* __ARCH_ARM_SRC_COMMON_STM32_HARDWARE_STM32_USBDEV_M0_H */

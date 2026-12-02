@@ -34,10 +34,9 @@
 #endif
 
 #if defined(CONFIG_STM32_HAVE_IP_USBDEV_M0_V1) || \
-    defined(CONFIG_STM32_HAVE_IP_USBDEV_M0_V2)
+    defined(CONFIG_STM32_HAVE_IP_USBDEV_M0_V2) || \
+    defined(CONFIG_STM32_HAVE_IP_USBDEV_M3M4_V1)
 #  include "hardware/stm32_usbdev_m0.h"
-#elif defined(CONFIG_STM32_HAVE_IP_USBDEV_M3M4_V1)
-#  include "hardware/stm32_usbdev_v1.h"
 #else
 #  error "Unsupported STM32 USB device"
 #endif

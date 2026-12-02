@@ -250,6 +250,7 @@ config STM32_USB_ITRMP
 	bool "Re-map USB interrupt"
 	default STM32_CAN1
 	depends on STM32_USB && STM32_STM32F30XX
+	select STM32_SYSCFG
 	---help---
 		The legacy USB in the F1 series shared interrupt lines with USB
 		device and CAN1.  In the F3 series, a hardware options was added to

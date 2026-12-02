@@ -119,6 +119,7 @@
 /* APB2 Base Addresses ******************************************************/
 
 #define STM32_USB_FS_RAM_BASE 0x40016400
+#define STM32_USBRAM_SIZE     2048           /* USB packet memory size */
 #define STM32_USB_FS_BASE     0x40016000
 #define STM32_SAI2_BASE       0x40015800
 #define STM32_SAI1_BASE       0x40015400

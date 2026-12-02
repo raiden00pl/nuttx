@@ -53,7 +53,9 @@
 #include "stm32l4_sdmmc.h"
 #include "stm32_spi.h"
 #include "stm32l4_uart.h"
-#include "stm32l4_usbdev.h"
+#if defined(CONFIG_USBDEV) && defined(CONFIG_STM32_USBFS)
+#  include "stm32_usbdev.h"
+#endif
 #include "stm32_wdg.h"
 #include "stm32l4_lowputc.h"
 

@@ -638,6 +638,7 @@ config STM32_STM32L4X2
 	default n
 	select STM32_STM32L4X3
 	select STM32_HAVE_USBFS
+	select STM32_HAVE_IP_USBDEV_M0_V1
 
 config STM32_STM32L4X3
 	# STM32L4 devices documented in RM0394, regardless of what ST's

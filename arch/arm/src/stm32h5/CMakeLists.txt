@@ -56,10 +56,6 @@ if(CONFIG_STM32_HAVE_HSI48)
   list(APPEND SRCS stm32_hsi48.c)
 endif()
 
-if(CONFIG_STM32_USBFS)
-  list(APPEND SRCS stm32_usbfs.c)
-endif()
-
 if(CONFIG_STM32_USBFS_HOST)
   list(APPEND SRCS stm32_usbdrdhost.c)
 endif()
