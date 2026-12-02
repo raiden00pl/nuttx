@@ -55,6 +55,13 @@
 
 #define LED_DRIVER_PATH "/dev/userleds"
 
+/* USB device: PG6 switches the D+ pull-up of the USB connector (high =
+ * connected), as in ST's STM32F303ZE-Nucleo USB examples.
+ */
+
+#define GPIO_USB_PULLUP (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
+                         GPIO_OUTPUT_CLEAR | GPIO_PORTG | GPIO_PIN6)
+
 /* Button definitions *******************************************************/
 
 /* The Nucleo F303ZE supports two buttons; only one button is controllable
@@ -97,6 +104,10 @@ int stm32_bringup(void);
 
 #ifdef CONFIG_ADC
 int stm32_adc_setup(void);
+#endif
+
+#ifdef CONFIG_STM32_USB
+void stm32_usbinitialize(void);
 #endif
 
 #endif /* __BOARDS_ARM_STM32_NUCLEO_F303ZE_SRC_NUCLEO_F303ZE_H */

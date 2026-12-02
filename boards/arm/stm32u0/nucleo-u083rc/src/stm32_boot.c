@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <nuttx/board.h>
+#include <nuttx/usb/usbdev.h>
 #include <arch/board/board.h>
 
 #include "nucleo-u083rc.h"
@@ -79,5 +80,11 @@ void stm32_boardinitialize(void)
 void board_late_initialize(void)
 {
   stm32_bringup();
+}
+#endif
+
+#if defined(CONFIG_STM32_USB) && defined(CONFIG_USBDEV)
+void stm32_usbsuspend(struct usbdev_s *dev, bool resume)
+{
 }
 #endif

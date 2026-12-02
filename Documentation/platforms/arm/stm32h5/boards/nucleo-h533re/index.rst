@@ -30,3 +30,9 @@ iks01a2
 NSH with an X-NUCLEO-IKS01A2 sensor shield on the Arduino connector
 (I2C1).  The sensors are registered as uORB topics and can be read with
 ``sensortest``, the bus can be scanned with ``i2c dev``.
+
+usbnsh
+------
+
+Same as nsh, with a USB CDC/ACM device on the USB connector (PA11/PA12,
+HSI48 with CRS).  Start it from NSH with ``sercon``.

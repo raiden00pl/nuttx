@@ -63,11 +63,12 @@
 /* HSI - 16 MHz RC factory-trimmed
  * LSI - 32 KHz RC
  * MSI - 4 MHz, autotrimmed via LSE
- * HSE - not installed
+ * HSE - 16 MHz crystal, used only for the OTG HS PHY
  * LSE - 32.768 kHz installed
  */
 
 #define STM32_HSI_FREQUENCY     16000000ul
+#define STM32_HSE_FREQUENCY     16000000ul
 #define STM32_LSI_FREQUENCY     32000
 #define STM32_LSE_FREQUENCY     32768
 

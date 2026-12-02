@@ -207,3 +207,10 @@ nsh:
 Configures the NuttShell (nsh) located at examples/nsh.  This
 configuration is focused on low level, command-line driver testing.
 
+usbnsh:
+-------
+
+Same as nsh, with a USB CDC/ACM device on the USB FS peripheral
+(PA11/PA12).  Start it from NSH with ``sercon``; the console stays on
+LPUART1.
+

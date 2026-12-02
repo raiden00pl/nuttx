@@ -66,6 +66,13 @@ ostest:
 Same as nsh, with the OS test (``apps/testing/ostest``) added as an NSH
 builtin.  Run ``ostest`` from NSH.
 
+usbnsh:
+-------
+
+Same as nsh, with a USB CDC/ACM device on the USB FS peripheral
+(PA11/PA12).  Start it from NSH with ``sercon``; the console stays on
+USART1.
+
 ble:
 ----
 

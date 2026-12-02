@@ -143,6 +143,11 @@
 #define GPIO_USART1_RX   GPIO_USART1_RX_1    /* PA10 */
 #define GPIO_USART1_TX   GPIO_USART1_TX_1    /* PA9  */
 
+/* USB OTG FS (no ID pin: PA10 is the USART1 RX) */
+
+#define GPIO_OTGFS_DM    GPIO_OTG_FS_DM_1    /* PA11 */
+#define GPIO_OTGFS_DP    GPIO_OTG_FS_DP_1    /* PA12 */
+
 /* SPI1: Arduino Connector CN13 */
 
 #define GPIO_SPI1_NSS   (GPIO_OUTPUT|GPIO_SPEED_2MHZ| \

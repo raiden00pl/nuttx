@@ -73,6 +73,11 @@
 #define GPIO_LPUART1_RX GPIO_LPUART1_RX_1  /* PA3 */
 #define GPIO_LPUART1_TX GPIO_LPUART1_TX_1  /* PA2 */
 
+/* USB device */
+
+#define GPIO_USB_DM     GPIO_USB_DM_0      /* PA11 */
+#define GPIO_USB_DP     GPIO_USB_DP_0      /* PA12 */
+
 /* I2C
  *
  * The optional _GPIO configurations allow the I2C driver to manually

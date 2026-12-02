@@ -183,6 +183,10 @@
 #define STM32_RCC_D2CCIP1R_FDCANSEL  RCC_D2CCIP1R_FDCANSEL_PLL2
 #define STM32_FDCANCLK               STM32_PLL2Q_FREQUENCY
 
+/* USB clock source - HSI48 */
+
+#define STM32_RCC_D2CCIP2R_USBSRC    RCC_D2CCIP2R_USBSEL_HSI48
+
 /* Four flash wait states at 200 MHz ACLK. */
 
 #define BOARD_FLASH_WAITSTATES  4
@@ -191,6 +195,11 @@
 
 #define GPIO_USART3_RX         (GPIO_USART3_RX_3 | GPIO_SPEED_100MHz)
 #define GPIO_USART3_TX         (GPIO_USART3_TX_3 | GPIO_SPEED_100MHz)
+
+/* USB: OTG_HS internal FS PHY on PA11/PA12 (AF10). */
+
+#define GPIO_OTGHS_DM          (GPIO_OTGFS_DM_0 | GPIO_SPEED_100MHz)
+#define GPIO_OTGHS_DP          (GPIO_OTGFS_DP_0 | GPIO_SPEED_100MHz)
 
 /* FDCAN1 on PH13/PH14 and FDCAN2 on PB6/PB5, both with transceivers.
  * FDCAN3 (PF7/PF6) needs SB29 and SB30 closed.

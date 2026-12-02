@@ -23,6 +23,13 @@ nsh
 
 Configures the NuttShell with USART1 as the serial console.
 
+usbnsh
+------
+
+Same as nsh, with a USB CDC/ACM device on the USB DRD FS peripheral
+(PA11/PA12).  Start it from NSH with ``sercon``; the console stays on
+USART1.  The USB clock is HSI48.
+
 can
 ---
 

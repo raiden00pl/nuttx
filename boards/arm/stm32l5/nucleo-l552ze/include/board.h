@@ -198,6 +198,11 @@
                                 GPIO_SPEED_2MHZ | GPIO_OUTPUT_SET | \
                                 GPIO_PORTB | GPIO_PIN0)  /* A3 */
 
+/* USB device */
+
+#define GPIO_USB_DM      GPIO_USB_DM_0       /* PA11 */
+#define GPIO_USB_DP      GPIO_USB_DP_0       /* PA12 */
+
 /* LED definitions **********************************************************/
 
 /* The Nucleo-144 board has numerous LEDs but only three, LD1 a Green LED,

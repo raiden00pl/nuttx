@@ -139,3 +139,10 @@ nsh:
 
 Configures the NuttShell (nsh) located at examples/nsh.  This
 configuration is focused on low level, command-line driver testing.
+
+usbnsh:
+-------
+
+Same as nsh, with a USB CDC/ACM device on the OTG FS peripheral
+(PA11/PA12, no ID pin).  Start it from NSH with ``sercon``; the console
+stays on USART1.  The USB clock is HSI48.

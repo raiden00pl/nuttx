@@ -113,6 +113,11 @@
 #define GPIO_USART1_RX               GPIO_USART1_RX_1
 #define GPIO_USART1_TX               GPIO_USART1_TX_1
 
+/* USB device */
+
+#define GPIO_USB_DM                  GPIO_USB_DM_1      /* PA11 */
+#define GPIO_USB_DP                  GPIO_USB_DP_1      /* PA12 */
+
 /* FDCAN1 is connected to the onboard CAN FD transceiver (CN18):
  *   RX - PB8, TX - PB9
  */

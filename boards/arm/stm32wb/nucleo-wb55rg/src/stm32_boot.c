@@ -35,6 +35,7 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/board.h>
+#include <nuttx/usb/usbdev.h>
 #include <nuttx/sdio.h>
 
 #include <arch/board/board.h>
@@ -170,5 +171,11 @@ int board_uniqueid(uint8_t *uniqueid)
 
   stm32_get_uniqueid(uniqueid);
   return OK;
+}
+#endif
+
+#if defined(CONFIG_STM32_USB) && defined(CONFIG_USBDEV)
+void stm32_usbsuspend(struct usbdev_s *dev, bool resume)
+{
 }
 #endif

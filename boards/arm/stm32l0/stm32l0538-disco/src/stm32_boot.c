@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <nuttx/board.h>
+#include <nuttx/usb/usbdev.h>
 #include <arch/board/board.h>
 
 #include "stm32l0538-disco.h"
@@ -54,6 +55,12 @@ void stm32_boardinitialize(void)
   board_autoled_initialize();
 #endif
 }
+
+#if defined(CONFIG_STM32_USB) && defined(CONFIG_USBDEV)
+void stm32_usbsuspend(struct usbdev_s *dev, bool resume)
+{
+}
+#endif
 
 /****************************************************************************
  * Name: board_late_initialize

@@ -104,6 +104,16 @@
 #define STM32_LPTIM5_CLKIN        STM32_PCLK3_FREQUENCY
 #define STM32_LPTIM6_CLKIN        STM32_PCLK3_FREQUENCY
 
+/* USB clock: HSI48, trimmed by the CRS from USB SOF */
+
+#if defined(CONFIG_STM32_USBFS)
+#  define STM32_USE_CLK48         1
+#  define STM32_CLKUSB_SEL        RCC_CCIPR4_USBSEL_HSI48KERCK
+#  define STM32_HSI48_SYNCSRC     SYNCSRC_USB
+#else
+#  define STM32_HSI48_SYNCSRC     SYNCSRC_NONE
+#endif
+
 /* I2C kernel clocks: the reset default PCLK1 (I2C1, I2C2) and PCLK3
  * (I2C3, I2C4).  Select another with STM32_RCC_CCIPR4_I2CnSEL.
  */

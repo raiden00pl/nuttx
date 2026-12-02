@@ -189,4 +189,9 @@
 #define ADC1_DMA_CHAN DMACHAN_ADC1
 #define ADC3_DMA_CHAN DMACHAN_ADC3
 
+/* USB device */
+
+#define GPIO_USB_DM     GPIO_USB_DM_0      /* PA11 */
+#define GPIO_USB_DP     GPIO_USB_DP_0      /* PA12 */
+
 #endif /* __BOARDS_ARM_STM32_NUCLEO_F303ZE_INCLUDE_BOARD_H */

@@ -52,9 +52,9 @@ Configurations
 Information Common to All Configurations
 ----------------------------------------
 
-There is only one configuration which can be selected as follow::
+A configuration can be selected as follow::
 
-    tools/configure.sh nucleo-u5a5zj-q:nsh
+    tools/configure.sh nucleo-u5a5zj-q:<subdir>
 
 Before building, make sure the PATH environment variable includes the
 correct path to the directory than holds your toolchain binaries.
@@ -85,3 +85,17 @@ NOTES:
 
        https://developer.arm.com/open-source/gnu-toolchain/gnu-rm
 
+Configuration Sub-directories
+-----------------------------
+
+nsh
+---
+
+NuttShell (nsh) on the console.
+
+usbnsh
+------
+
+Same as nsh, with a USB CDC/ACM device on the OTG HS peripheral (embedded
+high speed PHY, clocked from the 16 MHz HSE).  Start it from NSH with
+``sercon``.

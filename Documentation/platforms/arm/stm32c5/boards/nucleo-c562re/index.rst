@@ -25,6 +25,13 @@ nsh
 Configures a small internal-flash NuttShell image with USART2 as the serial
 console and the green status LED enabled.
 
+usbnsh
+------
+
+Same as nsh, with a USB CDC/ACM device on the USB DRD FS peripheral
+(PA11/PA12).  Start it from NSH with ``sercon``; the console stays on
+USART2.  The USB clock is PSIDIV3 (PSI / 3 = 48 MHz).
+
 can
 ---
 

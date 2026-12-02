@@ -29,6 +29,14 @@ Configures the NuttShell (nsh) located at apps/examples/nsh.  The
 Configuration enables the serial interfaces on USART2.  Support for
 builtin applications is disabled.
 
+usbnsh
+------
+
+Same as nsh, with builtin applications and a USB CDC/ACM device on the
+USB FS peripheral (PA11/PA12).  Start it from NSH with ``sercon``; the
+console stays on USART2.  The USB clock is HSI48 trimmed by the CRS from
+the USB start of frame.
+
 jumbo
 -----
 

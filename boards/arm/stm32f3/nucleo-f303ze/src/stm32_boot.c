@@ -57,6 +57,10 @@ void stm32_boardinitialize(void)
 
   board_autoled_initialize();
 #endif
+
+#ifdef CONFIG_STM32_USB
+  stm32_usbinitialize();
+#endif
 }
 
 /****************************************************************************

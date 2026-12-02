@@ -26,6 +26,8 @@
 
 #include <nuttx/config.h>
 
+#include <nuttx/usb/usbdev.h>
+
 #include "nucleo-u3c5zi-q.h"
 
 /****************************************************************************
@@ -40,5 +42,11 @@ void stm32_board_initialize(void)
 void board_late_initialize(void)
 {
   stm32_bringup();
+}
+#endif
+
+#if defined(CONFIG_STM32_USB) && defined(CONFIG_USBDEV)
+void stm32_usbsuspend(struct usbdev_s *dev, bool resume)
+{
 }
 #endif

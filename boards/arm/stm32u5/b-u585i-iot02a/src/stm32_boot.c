@@ -29,6 +29,7 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/board.h>
+#include <nuttx/usb/usbdev.h>
 
 #include "arm_internal.h"
 #include "b-u585i-iot02a.h"
@@ -79,5 +80,11 @@ void board_late_initialize(void)
   /* Perform board-specific initialization here if so configured */
 
   stm32_bringup();
+}
+#endif
+
+#if defined(CONFIG_STM32_OTGFS) && defined(CONFIG_USBDEV)
+void stm32_usbsuspend(struct usbdev_s *dev, bool resume)
+{
 }
 #endif
