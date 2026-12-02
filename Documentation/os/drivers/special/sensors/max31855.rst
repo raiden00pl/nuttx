@@ -1,0 +1,28 @@
+========
+MAX31855
+========
+
+The MAX31855 is a Maxim thermocouple to digital converter with cold
+junction compensation, read over SPI.  The thermocouple temperature has a
+resolution of 0.25°C, the cold junction (internal) temperature 0.0625°C.
+
+Two drivers exist for this part.  ``CONFIG_SENSORS_MAX31855_UORB`` builds the
+:doc:`uorb </os/drivers/special/sensors/sensors_uorb>` one, and the board must
+then call ``max31855_register_uorb()`` rather than ``max31855_register()``.
+
+Application Programming Interface
+=================================
+
+.. code-block:: c
+
+   #include <nuttx/sensors/max31855.h>
+
+   int max31855_register_uorb(int devno, FAR struct spi_dev_s *spi);
+
+Registering creates the ``sensor_temp<devno>`` topic for the thermocouple
+and the ``sensor_ambient_temp<devno>`` topic for the cold junction.  A
+reading with a fault (open circuit, short to GND or VCC) is dropped and
+logged.
+
+The chip select is ``SPIDEV_TEMPERATURE(devno)``.  Each reading holds the
+SPI bus for the whole conversion.

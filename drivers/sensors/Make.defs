@@ -417,7 +417,11 @@ ifeq ($(CONFIG_LIS3DH),y)
 endif
 
 ifeq ($(CONFIG_SENSORS_MAX31855),y)
+ifeq ($(CONFIG_SENSORS_MAX31855_UORB),y)
+  CSRCS += max31855_uorb.c
+else
   CSRCS += max31855.c
+endif
 endif
 
 ifeq ($(CONFIG_SENSORS_MAX6675),y)
