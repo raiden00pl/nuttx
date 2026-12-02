@@ -1207,7 +1207,7 @@ config STM32_HAVE_IP_OTG_V2
 config STM32_HAVE_OTGHS_USBDEV
 	bool
 	---help---
-		The OTG v2 driver supports the OTG HS device role (STM32H7).
+		The chip supports the OTG HS device role in the OTG v2 driver.
 
 config STM32_HAVE_OTGHS_HOST
 	bool

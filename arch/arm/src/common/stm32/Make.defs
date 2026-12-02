@@ -335,21 +335,6 @@ CHIP_CSRCS += stm32_dma_m3m4_v2_stream.c
 endif
 endif
 
-
-
-ifeq ($(CONFIG_USBDEV),y)
-ifeq ($(CONFIG_STM32_OTGFS),y)
-ifeq ($(CONFIG_STM32_HAVE_IP_OTGFS_M3M4_V1),y)
-CHIP_CSRCS += stm32_otgfsdev_m3m4_v1.c
-endif
-endif
-ifeq ($(CONFIG_STM32_OTGHS),y)
-ifeq ($(CONFIG_STM32_HAVE_IP_OTGHS_M3M4_V1),y)
-CHIP_CSRCS += stm32_otghsdev_m3m4_v1.c
-endif
-endif
-endif
-
 ifeq ($(CONFIG_STM32_USBHOST),y)
 ifeq ($(CONFIG_STM32_OTGFS),y)
 ifeq ($(CONFIG_STM32_HAVE_IP_OTGFS_M3M4_V1),y)

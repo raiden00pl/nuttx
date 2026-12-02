@@ -235,7 +235,7 @@ source "arch/arm/src/common/stm32/Kconfig.hrtim"
 endmenu # HRTIM Configuration
 
 menu "USB Configuration"
-	depends on STM32_USB || STM32_USBFS || STM32_OTGFS || STM32_OTGHS || STM32_OTGFSHS
+	depends on STM32_USB || STM32_USBFS || STM32_OTGFS || STM32_OTGHS
 source "arch/arm/src/common/stm32/Kconfig.usb"
 endmenu # USB Configuration
 

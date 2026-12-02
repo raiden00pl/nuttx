@@ -31,6 +31,16 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+/* F7 names the OTG FS block USBOTGFS */
+
+#if !defined(STM32_OTGFS_BASE) && defined(STM32_USBOTGFS_BASE)
+#  define STM32_OTGFS_BASE            STM32_USBOTGFS_BASE
+#endif
+
+#if !defined(STM32_OTGHS_BASE) && defined(STM32_USBOTGHS_BASE)
+#  define STM32_OTGHS_BASE            STM32_USBOTGHS_BASE
+#endif
+
 /* General definitions */
 
 #define OTG_EPTYPE_CTRL               (0) /* Control */
@@ -290,6 +300,8 @@
 #define OTG_GUSBCFG_ULPICSM           (1 << 19) /* Bit 19: ULPI clock SuspendM */
 #define OTG_GUSBCFG_ULPIEVBUSD        (1 << 20) /* Bit 20: ULPI external VBUS drive */
 #define OTG_GUSBCFG_ULPIEVBUSI        (1 << 21) /* Bit 21: ULPI external VBUS indicator */
+#define OTG_GUSBCFG_TSDPS             (1 << 22) /* Bit 22: TermSel DLine pulsing selection */
+#define OTG_GUSBCFG_ULPISEL           (1 << 4)  /* Bit 4: ULPI (1) or UTMI (0) HS PHY (F72x/F73x) */
 #define OTG_GUSBCFG_TSPDS             (1 << 22) /* Bit 22: TermSel DLine pulsing selection */
 #define OTG_GUSBCFG_PCCI              (1 << 23) /* Bit 23: Indicator complement */
 #define OTG_GUSBCFG_PTCI              (1 << 24) /* Bit 24: Indicator pass through */
@@ -351,7 +363,14 @@
 #define OTG_GINT_DISC                 (1 << 29) /* Bit 29: Disconnect detected interrupt */
 #define OTG_GINT_SRQ                  (1 << 30) /* Bit 30: Session request/new session detected interrupt */
 #define OTG_GINT_WKUP                 (1 << 31) /* Bit 31: Resume/remote wakeup detected interrupt */
-#define OTG_GINT_RESERVED             ((1 << 8) | (1 << 9) | (1 << 16) | (1 << 17))
+#ifdef STM32_OTG_HAVE_NOVBUSSENS
+/* RSTDET and LPMINT are reserved on the older cores */
+
+#  define OTG_GINT_RESERVED           ((1 << 8) | (1 << 9) | (1 << 16) | (1 << 17) | \
+                                       (1 << 22) | (1 << 23) | (1 << 27))
+#else
+#  define OTG_GINT_RESERVED           ((1 << 8) | (1 << 9) | (1 << 16) | (1 << 17))
+#endif
 
 /* Receive status debug read/OTG status read and pop registers (host mode) */
 
@@ -457,8 +476,26 @@
 #define OTG_GCCFG_PDEN                (1 << 19) /* Bit 19: Primary detection (PD) mode enable */
 #define OTG_GCCFG_SDEN                (1 << 20) /* Bit 20: Secondary detection (SD) mode enable */
 #define OTG_GCCFG_VBDEN               (1 << 21) /* Bit 21: USB VBUS detection enable */
+#define OTG_GCCFG_PHYHSEN             (1 << 23) /* Bit 23: Embedded HS PHY enable (F72x/F73x) */
 #define OTG_GCCFG_PULLDOWNEN          (1 << 25) /* Bit 25: Host pull-down enable (embedded HS PHY) */
                                                 /* Bits 22-31: Reserved */
+
+/* Older cores (F1 connectivity line, F2, F401, F405/F407, F411,
+ * F427/F429) have VBUS sensing controls in GCCFG bits 18-21 instead of
+ * VBDEN and BCD, and no session valid overrides in GOTGCTL.
+ */
+
+#if defined(CONFIG_STM32_STM32F10XX) || defined(CONFIG_STM32_STM32F20XX) || \
+    defined(CONFIG_STM32_STM32F401) || defined(CONFIG_STM32_STM32F405) || \
+    defined(CONFIG_STM32_STM32F407) || defined(CONFIG_STM32_STM32F411) || \
+    defined(CONFIG_STM32_STM32F427) || defined(CONFIG_STM32_STM32F429)
+#  define STM32_OTG_HAVE_NOVBUSSENS   1
+#endif
+
+#define OTG_GCCFG_VBUSASEN            (1 << 18) /* Bit 18: Enable the VBUS sensing A device (older cores) */
+#define OTG_GCCFG_VBUSBSEN            (1 << 19) /* Bit 19: Enable the VBUS sensing B device (older cores) */
+#define OTG_GCCFG_SOFOUTEN            (1 << 20) /* Bit 20: SOF output enable (older cores) */
+#define OTG_GCCFG_NOVBUSSENS          (1 << 21) /* Bit 21: VBUS sensing disable option (older cores) */
 
 /* TODO: OTG core LPM configuration register */
 

@@ -58,7 +58,7 @@ endif()
 
 if(CONFIG_STM32_OTGFS)
   list(APPEND SRCS stm32_usb.c)
-elseif(CONFIG_STM32_OTGFSHS)
+elseif(CONFIG_STM32_OTGHS)
   list(APPEND SRCS stm32_usb.c)
 endif()
 

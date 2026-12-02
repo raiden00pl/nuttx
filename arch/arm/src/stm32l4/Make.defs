@@ -65,12 +65,6 @@ ifeq ($(CONFIG_STM32_DMA),y)
 CHIP_CSRCS += stm32l4_dma.c
 endif
 
-ifeq ($(CONFIG_USBDEV),y)
-ifeq ($(CONFIG_STM32_OTGFS),y)
-CHIP_CSRCS += stm32l4_otgfsdev.c
-endif
-endif
-
 ifeq ($(CONFIG_USBHOST),y)
 ifeq ($(CONFIG_STM32_OTGFS),y)
 CHIP_CSRCS += stm32l4_otgfshost.c

@@ -24,7 +24,7 @@ endmenu
 
 config STM32_OTG_SOFOUTPUT
 	bool "OTG SOF output"
-	depends on STM32_HAVE_OTG_H7
+	depends on STM32_HAVE_OTG_H7 || (STM32_COMMON_LEGACY && STM32_HAVE_IP_OTG_V2)
 	default n
 
 config STM32_OTG_USBREGEN
@@ -58,36 +58,8 @@ config OTG_ID_GPIO_DISABLE
 		cases to reuse this GPIO pin and ensure it is not set incorrectlty
 		during OS boot.
 
-menu "STM32_OTG_HS Configuration"
-	depends on ARCH_CHIP_STM32F7 && STM32_OTGFSHS
-
-choice
-	prompt "ULPI Selection"
-	default STM32_NO_ULPI
-
-config STM32_NO_ULPI
-	bool "No External ULPI"
-	---help---
-		Select to enable the presence of an external ULPI PHY
-
-config STM32_EXTERNAL_ULPI
-	bool "External ULPI"
-	depends on STM32_HAVE_EXTERNAL_ULPI
-	---help---
-		Select to enable the presence of an external ULPI PHY
-
-config STM32_INTERNAL_ULPI
-	bool "Internal ULPI PHY"
-	depends on STM32_HAVE_INTERNAL_ULPI
-	---help---
-		Select to enable the internal ULPI for USB HS
-
-endchoice # "ULPI Selection"
-
-endmenu # STM32_OTG_HS Configuration
-
 menu "OTG_HS Configuration"
-	depends on ARCH_CHIP_STM32H7 && STM32_OTGHS
+	depends on (ARCH_CHIP_STM32H7 || ARCH_CHIP_STM32F7 || STM32_COMMON_LEGACY) && STM32_OTGHS
 
 config STM32_OTGHS_FS
 	bool "OTGHS in FS mode"
@@ -106,8 +78,16 @@ config STM32_OTGHS_NO_ULPI
 
 config STM32_OTGHS_EXTERNAL_ULPI
 	bool "External ULPI"
+	depends on STM32_HAVE_EXTERNAL_ULPI || !ARCH_CHIP_STM32F7
 	---help---
 		Select to indicate the presence of an external ULPI PHY and use it.
+
+config STM32_OTGHS_INTERNAL_ULPI
+	bool "Internal HS PHY"
+	depends on STM32_HAVE_INTERNAL_ULPI
+	---help---
+		Select to use the embedded high-speed PHY (UTMI) of the OTG_HS
+		peripheral (F72x/F73x).
 
 endchoice # "ULPI Selection"
 
@@ -129,6 +109,9 @@ config STM32_OTGFS_USBDEV
 config STM32_OTGFS_HOST
 	bool "OTGFS as HOST"
 	depends on USBHOST
+	depends on !STM32_COMMON_LEGACY
+	depends on !ARCH_CHIP_STM32L4
+	depends on !ARCH_CHIP_STM32F7
 
 endchoice # "OTGFS role"
 

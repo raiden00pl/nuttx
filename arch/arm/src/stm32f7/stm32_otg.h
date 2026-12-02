@@ -34,7 +34,7 @@
 #include "chip.h"
 #include "hardware/stm32_otg.h"
 
-#if defined(CONFIG_STM32_OTGFS) || defined(CONFIG_STM32_OTGFSHS)
+#if defined(CONFIG_STM32_OTGFS) || defined(CONFIG_STM32_OTGHS)
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -58,7 +58,7 @@
 #  define STM32_OTG_FIFO_SIZE   1280
 #endif
 
-#if defined(CONFIG_STM32_OTGFSHS)
+#if defined(CONFIG_STM32_OTGHS)
 #  define STM32_IRQ_OTG         STM32_IRQ_OTGHS
 #  define STM32_OTG_BASE        STM32_USBOTGHS_BASE
 #  define STM32_NENDPOINTS      (7)          /* ep0-8 x 2 for IN and OUT but driver internals use byte to map + one bit for direction */

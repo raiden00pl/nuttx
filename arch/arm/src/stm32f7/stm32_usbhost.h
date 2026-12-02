@@ -30,7 +30,7 @@
  *  CONFIG_USBHOST        - Enable general USB host support
  *  CONFIG_STM32_OTGFS  - Enable the STM32 USB OTG FS block
  *     or
- *  CONFIG_STM32_OTGFSHS  - Enable the STM32 USB OTG HS block
+ *  CONFIG_STM32_OTGHS  - Enable the STM32 USB OTG HS block
  *  CONFIG_STM32_SYSCFG - Needed
  *
  * Options:
@@ -58,7 +58,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#if (defined(CONFIG_STM32_OTGFS) || defined(CONFIG_STM32_OTGFSHS)) && \
+#if (defined(CONFIG_STM32_OTGFS) || defined(CONFIG_STM32_OTGHS)) && \
     defined(CONFIG_USBHOST)
 
 #ifdef HAVE_USBHOST_TRACE
@@ -185,5 +185,5 @@ void stm32_usbhost_vbusdrive(int iface, bool enable);
 #endif
 
 #endif /* __ASSEMBLY__ */
-#endif /* (CONFIG_STM32_OTGFS || CONFIG_STM32_OTGFSHS) && CONFIG_USBHOST */
+#endif /* (CONFIG_STM32_OTGFS || CONFIG_STM32_OTGHS) && CONFIG_USBHOST */
 #endif /* __ARCH_ARM_SRC_STM32F7_STM32_USBHOST_H */

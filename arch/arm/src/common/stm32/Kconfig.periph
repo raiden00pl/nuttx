@@ -991,12 +991,6 @@ config STM32_OTGHS
 	depends on STM32_HAVE_OTGHS && (!ARCH_CHIP_STM32H7 || EXPERIMENTAL)
 	select USBHOST_HAVE_ASYNCH if !ARCH_CHIP_STM32U5 && USBHOST
 
-config STM32_OTGFSHS
-	bool "OTG FS/HS"
-	depends on ARCH_CHIP_STM32F7
-	default n
-	select USBHOST_HAVE_ASYNCH if USBHOST
-
 config STM32_USB
 	bool "USB Device"
 	depends on STM32_HAVE_USBDEV

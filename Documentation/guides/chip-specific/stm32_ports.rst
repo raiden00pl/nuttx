@@ -413,7 +413,8 @@ SDIO          v1             arch/arm/src/common/stm32/stm32_sdio_m3m4_v1.c
 SPI/I2S       v1             arch/arm/src/common/stm32/stm32_i2s_m3m4_v1.c          
 TIM           v1             arch/arm/src/common/stm32/stm32_tim.c                  
 USART/LPUART  v1             arch/arm/src/common/stm32/stm32_serial_m3m4_v1v2v3v4.c 
-USB           device/OTG FS  arch/arm/src/common/stm32/stm32_otgfsdev_m3m4_v1.c     
+USB           device         arch/arm/src/common/stm32/stm32_usbdev_m0_v1.c
+USB           OTG FS         arch/arm/src/common/stm32/stm32_otgdev_v2.c
 WWDG          v1             arch/arm/src/common/stm32/stm32_wwdg.c
 ============  =============  =======================================================
 
@@ -444,7 +445,7 @@ SDIO          v1            arch/arm/src/common/stm32/stm32_sdio_m3m4_v1.c
 SPI/I2S       v1            arch/arm/src/common/stm32/stm32_spi_v1v2.c      
 TIM           v1            arch/arm/src/common/stm32/stm32_tim.c                  
 USART/LPUART  v2            arch/arm/src/common/stm32/stm32_serial_m3m4_v1v2v3v4.c 
-USB           OTG FS/HS     arch/arm/src/common/stm32/stm32_otgfsdev_m3m4_v1.c     
+USB           OTG FS/HS     arch/arm/src/common/stm32/stm32_otgdev_v2.c
 WWDG          v1            arch/arm/src/common/stm32/stm32_wwdg.c
 ============  ============  =======================================================
 
@@ -475,7 +476,7 @@ SPI/I2S       v2              arch/arm/src/common/stm32/stm32_spi_v1v2.c
 SYSCFG        v1              not supported                                          
 TIM           v1 or v2        arch/arm/src/common/stm32/stm32_tim.c                  
 USART/LPUART  v3              arch/arm/src/common/stm32/stm32_serial_m3m4_v1v2v3v4.c 
-USB           device          arch/arm/src/common/stm32/stm32_otgfsdev_m3m4_v1.c     
+USB           device          arch/arm/src/common/stm32/stm32_usbdev_m0_v1.c
 WWDG          v1              arch/arm/src/common/stm32/stm32_wwdg.c
 ============  ==============  =======================================================
 
@@ -510,7 +511,7 @@ SDIO          v1            arch/arm/src/common/stm32/stm32_sdio_m3m4_v1.c
 SPI/I2S       v1            arch/arm/src/common/stm32/stm32_spi_v1v2.c     
 TIM           v1            arch/arm/src/common/stm32/stm32_tim.c                 
 USART/LPUART  v2            arch/arm/src/common/stm32/stm32_serial_m3m4_v1v2v3v4.c
-USB           OTG FS/HS     arch/arm/src/common/stm32/stm32_otgfsdev_m3m4_v1.c    
+USB           OTG FS/HS     arch/arm/src/common/stm32/stm32_otgdev_v2.c
 WWDG          v1            arch/arm/src/common/stm32/stm32_wwdg.c
 ============  ============  ======================================================
 
@@ -543,7 +544,7 @@ RTC           RTCC v1       arch/arm/src/common/stm32/stm32_rtc_m3m4_v1_lowerhal
 SPI/I2S       v2            arch/arm/src/common/stm32/stm32_spi_v1v2.c      
 TIM           v3            arch/arm/src/common/stm32/stm32_tim.c                  
 USART/LPUART  v4            arch/arm/src/common/stm32/stm32_serial_m3m4_v1v2v3v4.c 
-USB           device        arch/arm/src/common/stm32/stm32_otgfsdev_m3m4_v1.c     
+USB           device        arch/arm/src/common/stm32/stm32_usbdev_m0_v1.c
 WWDG          v2            arch/arm/src/common/stm32/stm32_wwdg.c
 ============  ============  =======================================================
 
@@ -575,7 +576,7 @@ SDMMC         to be done    arch/arm/src/stm32l4/stm32l4_sdmmc.c
 SPI           v2            arch/arm/src/common/stm32/stm32_spi_v1v2.c
 TIM           v2            arch/arm/src/common/stm32/stm32_tim.c    
 USART/LPUART  v3            arch/arm/src/stm32l4/stm32l4_serial.c    
-USB           OTG FS        arch/arm/src/stm32l4/stm32l4_otgfsdev.c  
+USB           OTG FS        arch/arm/src/common/stm32/stm32_otgdev_v2.c
 WWDG          v1            arch/arm/src/common/stm32/stm32_wwdg.c
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
 PWM           v2            arch/arm/src/common/stm32/stm32_pwm.c
@@ -613,7 +614,7 @@ SPI           v2            arch/arm/src/common/stm32/stm32_spi_v1v2.c
 SPI/I2S       to be done    arch/arm/src/stm32f7/stm32_i2s.c       
 TIM           v2            arch/arm/src/common/stm32/stm32_tim.c  
 USART/LPUART  v3            arch/arm/src/stm32f7/stm32_serial.c    
-USB           OTG FS/HS     arch/arm/src/stm32f7/stm32_otgdev.c    
+USB           OTG FS/HS     arch/arm/src/common/stm32/stm32_otgdev_v2.c
 WWDG          v1            arch/arm/src/common/stm32/stm32_wwdg.c
 BBSRAM        n/a           arch/arm/src/stm32f7/stm32_bbsram.c    
 CAPTURE       n/a           arch/arm/src/stm32f7/stm32_capture.c   
@@ -682,7 +683,7 @@ RTC           M33M55 v1     arch/arm/src/common/stm32/stm32_rtcc_m33m55_v1.c
 SPI/I2S       v3            arch/arm/src/common/stm32/stm32_spi_v3.c
 TIM           v3            arch/arm/src/common/stm32/stm32_tim.c  
 USART/LPUART  M33M55 v3     arch/arm/src/common/stm32/stm32_serial_m33m55_v3.c
-USB           FS            arch/arm/src/stm32h5/stm32_usbfs.c     
+USB           FS            arch/arm/src/common/stm32/stm32_usbdev_m0_v1.c
 WWDG          v3            arch/arm/src/common/stm32/stm32_wwdg.c
 LPTIM         v2            arch/arm/src/common/stm32/stm32_lptim.c
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
@@ -789,7 +790,7 @@ SDIO          v1            arch/arm/src/common/stm32/stm32_sdio_m3m4_v1.c
 SPI/I2S       v1            arch/arm/src/common/stm32/stm32_i2s_m3m4_v1.c         
 TIM           v1            arch/arm/src/common/stm32/stm32_tim.c                 
 USART/LPUART  v2            arch/arm/src/common/stm32/stm32_serial_m3m4_v1v2v3v4.c
-USB           device        arch/arm/src/common/stm32/stm32_otgfsdev_m3m4_v1.c    
+USB           device        arch/arm/src/common/stm32/stm32_usbdev_m0_v1.c
 WWDG          v1            arch/arm/src/common/stm32/stm32_wwdg.c
 ============  ============  ======================================================
 

@@ -51,7 +51,7 @@ endif
 
 ifeq ($(CONFIG_STM32_OTGFS),y)
 CSRCS += stm32_usb.c
-else ifeq ($(CONFIG_STM32_OTGFSHS),y)
+else ifeq ($(CONFIG_STM32_OTGHS),y)
 CSRCS += stm32_usb.c
 endif
 

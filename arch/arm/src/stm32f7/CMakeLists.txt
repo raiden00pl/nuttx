@@ -91,10 +91,6 @@ if(CONFIG_STM32_SDMMC)
   list(APPEND SRCS stm32_sdmmc.c)
 endif()
 
-if(CONFIG_USBDEV)
-  list(APPEND SRCS stm32_otgdev.c)
-endif()
-
 if(CONFIG_USBHOST)
   list(APPEND SRCS stm32_otghost.c)
   if(CONFIG_USBHOST_TRACE)

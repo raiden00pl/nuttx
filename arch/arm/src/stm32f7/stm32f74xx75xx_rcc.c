@@ -219,9 +219,9 @@ static inline void rcc_enableahb1(void)
 #endif
 #endif
 
-#ifdef CONFIG_STM32_OTGFSHS
-#  if defined(CONFIG_STM32_INTERNAL_ULPI) || \
-      defined(CONFIG_STM32_EXTERNAL_ULPI)
+#ifdef CONFIG_STM32_OTGHS
+#  if defined(CONFIG_STM32_OTGHS_INTERNAL_ULPI) || \
+      defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI)
 
   /* Enable clocking for  USB OTG HS and external PHY */
 
@@ -231,7 +231,7 @@ static inline void rcc_enableahb1(void)
 
   regval |= RCC_AHB1ENR_OTGHSEN;
 #endif
-#endif /* CONFIG_STM32_OTGFSHS */
+#endif /* CONFIG_STM32_OTGHS */
 
   putreg32(regval, STM32_RCC_AHB1ENR);   /* Enable peripherals */
 }

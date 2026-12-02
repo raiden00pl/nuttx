@@ -66,12 +66,6 @@ if(CONFIG_STM32_DMA)
   list(APPEND SRCS stm32l4_dma.c)
 endif()
 
-if(CONFIG_USBDEV)
-  if(CONFIG_STM32_OTGFS)
-    list(APPEND SRCS stm32l4_otgfsdev.c)
-  endif()
-endif()
-
 if(CONFIG_USBHOST)
   if(CONFIG_STM32_OTGFS)
     list(APPEND SRCS stm32l4_otgfshost.c)

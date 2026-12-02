@@ -385,7 +385,7 @@ file and in that case those operations are not performed:
 
     * ``arm_usbinitialize()`` - Initialize USB (host or device).
       For the STM32 F4, this function is in
-      ``nuttx/arch/arm/src/common/stm32/stm32_otgfsdev_m3m4_v1.c``.
+      ``nuttx/arch/arm/src/common/stm32/stm32_otgdev_v2.c``.
 
     * ``arm_l2ccinitialize()`` - Initialize the L2 cache if present
       and selected.

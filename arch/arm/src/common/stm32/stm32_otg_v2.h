@@ -39,11 +39,6 @@
 
 #if defined(CONFIG_STM32_OTGFS) || defined(CONFIG_STM32_OTGHS)
 
-#if defined(CONFIG_STM32_OTGHS) && !defined(CONFIG_STM32_OTGHS_FS) && \
-    defined(CONFIG_STM32_OTGHS_NO_ULPI)
-#  error OTG HS selected but no ULPI enabled
-#endif
-
 #if defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI) &&  \
     !defined(CONFIG_STM32_SYSCFG_IOCOMPENSATION)
 #  error External ULPI needs IOCOMPENSATION enabled
@@ -59,7 +54,43 @@
  * bit for direction
  */
 
-#define STM32_NENDPOINTS      (7)
+#if defined(CONFIG_STM32_STM32F10XX) || defined(CONFIG_STM32_STM32F20XX) || \
+    defined(CONFIG_STM32_STM32F4XXX)
+#  define STM32_NENDPOINTS    (4)
+#elif defined(CONFIG_ARCH_CHIP_STM32F7) && defined(CONFIG_STM32_OTGHS_USBDEV)
+#  define STM32_NENDPOINTS    (7)
+#elif defined(CONFIG_ARCH_CHIP_STM32L4) || defined(CONFIG_ARCH_CHIP_STM32F7)
+#  define STM32_NENDPOINTS    (6)
+#else
+#  define STM32_NENDPOINTS    (7)
+#endif
+
+/* FIFO memory of the OTG cores in bytes */
+
+#if defined(CONFIG_STM32_STM32F10XX) || defined(CONFIG_STM32_STM32F20XX) || \
+    defined(CONFIG_STM32_STM32F4XXX) || defined(CONFIG_ARCH_CHIP_STM32L4) || \
+    defined(CONFIG_ARCH_CHIP_STM32F7)
+#  define STM32_OTGFS_FIFO_SIZE 1280
+#else
+#  define STM32_OTGFS_FIFO_SIZE 4096
+#endif
+
+#define STM32_OTGHS_FIFO_SIZE 4096
+
+/* F7 boards name the OTG HS full speed pins OTGHSFS */
+
+#if !defined(GPIO_OTGHS_DM) && defined(GPIO_OTGHSFS_DM)
+#  define GPIO_OTGHS_DM       GPIO_OTGHSFS_DM
+#  define GPIO_OTGHS_DP       GPIO_OTGHSFS_DP
+#endif
+
+#if !defined(GPIO_OTGHS_ID) && defined(GPIO_OTGHSFS_ID)
+#  define GPIO_OTGHS_ID       GPIO_OTGHSFS_ID
+#endif
+
+#if !defined(GPIO_OTGHS_SOF) && defined(GPIO_OTGHSFS_SOF)
+#  define GPIO_OTGHS_SOF      GPIO_OTGHSFS_SOF
+#endif
 
 /****************************************************************************
  * Public Function Prototypes

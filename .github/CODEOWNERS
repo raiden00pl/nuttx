@@ -1796,10 +1796,8 @@ arch/arm/src/common/stm32/stm32_opamp.h yamamoto@midokura.com masayuki.ishikawa@
 arch/arm/src/common/stm32/stm32_opamp_m3m4_v1.c raiden00pl@gmail.com xiaoxiang@xiaomi.com raiden00@railab.me piyushpatle228@gmail.com alin.jerpelea@sony.com
 arch/arm/src/common/stm32/stm32_opamp_m3m4_v1.h raiden00pl@gmail.com raiden00@railab.me alin.jerpelea@sony.com xiaoxiang@xiaomi.com juha.niskanen@haltian.com
 arch/arm/src/common/stm32/stm32_otgfs.h alin.jerpelea@sony.com 59230071+hartmannathan@users.noreply.github.com raiden00@railab.me david_s5@nscdg.com paul-a.patience@polymtl.ca
-arch/arm/src/common/stm32/stm32_otgfsdev_m3m4_v1.c yamamoto@midokura.com xiaoxiang@xiaomi.com david_s5@nscdg.com jpa@git.mail.kapsi.fi alin.jerpelea@sony.com
 arch/arm/src/common/stm32/stm32_otgfshost_m3m4_v1.c xiaoxiang@xiaomi.com anjiahao@xiaomi.com porter.adam@gmail.com yamamoto@midokura.com gustavo.nihei@espressif.com
 arch/arm/src/common/stm32/stm32_otghs.h alin.jerpelea@sony.com 59230071+hartmannathan@users.noreply.github.com raiden00@railab.me xiaoxiang@xiaomi.com
-arch/arm/src/common/stm32/stm32_otghsdev_m3m4_v1.c spiriou31@gmail.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com raiden00@railab.me gustavo.nihei@espressif.com
 arch/arm/src/common/stm32/stm32_otghshost_m3m4_v1.c xiaoxiang@xiaomi.com anjiahao@xiaomi.com porter.adam@gmail.com janne.rosberg@offcode.fi yamamoto@midokura.com
 arch/arm/src/common/stm32/stm32_pm.h alin.jerpelea@sony.com raiden00@railab.me 59230071+hartmannathan@users.noreply.github.com juha.niskanen@haltian.com
 arch/arm/src/common/stm32/stm32_pminitialize_m3m4_v1.c alin.jerpelea@sony.com juha.niskanen@haltian.com xiaoxiang@xiaomi.com raiden00@railab.me
@@ -4000,7 +3998,6 @@ arch/arm/src/stm32f7/stm32_ltdc.h titus@elbe-informatik.de alin.jerpelea@sony.co
 arch/arm/src/stm32f7/stm32_mpuinit.c alin.jerpelea@sony.com jukkax@ssrc.tii.ae gustavo.nihei@espressif.com petro.karashchenko@gmail.com
 arch/arm/src/stm32f7/stm32_mpuinit.h alin.jerpelea@sony.com raiden00@railab.me gustavo.nihei@espressif.com
 arch/arm/src/stm32f7/stm32_otg.h Lok Tep alin.jerpelea@sony.com bashton@brennanashton.com ramtin@lambdaconcept.com
-arch/arm/src/stm32f7/stm32_otgdev.c ramtin@lambdaconcept.com yamamoto@midokura.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com
 arch/arm/src/stm32f7/stm32_otghost.c Lok Tep xiaoxiang@xiaomi.com anjiahao@xiaomi.com porter.adam@gmail.com
 arch/arm/src/stm32f7/stm32_pm.h juha.niskanen@haltian.com alin.jerpelea@sony.com 59230071+hartmannathan@users.noreply.github.com
 arch/arm/src/stm32f7/stm32_pminitialize.c juha.niskanen@haltian.com alin.jerpelea@sony.com xiaoxiang@xiaomi.com
@@ -4372,7 +4369,6 @@ arch/arm/src/stm32l4/stm32l4_lse.c dev@ziggurat29.com juha.niskanen@haltian.com 
 arch/arm/src/stm32l4/stm32l4_mpuinit.c alin.jerpelea@sony.com gustavo.nihei@espressif.com petro.karashchenko@gmail.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32l4/stm32l4_mpuinit.h alin.jerpelea@sony.com sebastien@lorquet.fr
 arch/arm/src/stm32l4/stm32l4_otgfs.h dev@ziggurat29.com alin.jerpelea@sony.com raiden00@railab.me xiaoxiang@xiaomi.com
-arch/arm/src/stm32l4/stm32l4_otgfsdev.c dev@ziggurat29.com sebastien@lorquet.fr alin.jerpelea@sony.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32l4/stm32l4_otgfshost.c dev@ziggurat29.com sebastien@lorquet.fr xiaoxiang@xiaomi.com anjiahao@xiaomi.com
 arch/arm/src/stm32l4/stm32l4_pm.h alin.jerpelea@sony.com juha.niskanen@haltian.com sebastien@lorquet.fr
 arch/arm/src/stm32l4/stm32l4_pminitialize.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com juha.niskanen@haltian.com

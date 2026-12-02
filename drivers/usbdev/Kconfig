@@ -83,6 +83,15 @@ config USBDEV_MAXPOWER
 		the device is bus powered (USBDEV_BUSPOWERED).  It is, however, used
 		unconditionally in several USB device drivers.
 
+config USBDEV_VBUSSENSING
+	bool "Enable VBUS sensing"
+	default n
+	---help---
+		Use the USB device controller's VBUS sensing to detect connection
+		and disconnection.  Select this only if the board connects VBUS to
+		the controller's VBUS sense input.  Not all USB device drivers use
+		this option.
+
 config USBDEV_SOFINTERRUPT
 	bool "Enable USB device SOF interrupts"
 	default n

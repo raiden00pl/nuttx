@@ -447,7 +447,7 @@
 #define OTGFS_GCCFG_PS2DET              (1 << 3)  /* Bit 3: DM pull-up detect */
                                                   /* Bits 4-15: Reserved, must be kept at reset value */
 #define OTGFS_GCCFG_PWRDWN              (1 << 16) /* Bit 16: Power down */
-#define OTGFS_GCCFG_BCDEN               (1 << 18) /* Bit 17: Battery charging detector enable */
+#define OTGFS_GCCFG_BCDEN               (1 << 17) /* Bit 17: Battery charging detector enable */
 #define OTGFS_GCCFG_DCDEN               (1 << 18) /* Bit 18: Data contact detection mode enable */
 #define OTGFS_GCCFG_PDEN                (1 << 19) /* Bit 19: Primary detection mode enable */
 #define OTGFS_GCCFG_SDEN                (1 << 20) /* Bit 20: Secondary detection mode enable */

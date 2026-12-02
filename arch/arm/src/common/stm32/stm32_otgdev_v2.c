@@ -68,7 +68,7 @@
 #  define GPIO_OTG_DP           GPIO_OTGFS_DP
 #  define GPIO_OTG_ID           GPIO_OTGFS_ID
 #  define GPIO_OTG_SOF          GPIO_OTGFS_SOF
-#  define STM32_OTG_FIFO_SIZE   4096
+#  define STM32_OTG_FIFO_SIZE   STM32_OTGFS_FIFO_SIZE
 #elif defined(CONFIG_STM32_OTGHS_USBDEV)
 #  define STM32_IRQ_OTG         STM32_IRQ_OTGHS
 #  define STM32_OTG_BASE        STM32_OTGHS_BASE
@@ -76,7 +76,7 @@
 #  define GPIO_OTG_DP           GPIO_OTGHS_DP
 #  define GPIO_OTG_ID           GPIO_OTGHS_ID
 #  define GPIO_OTG_SOF          GPIO_OTGHS_SOF
-#  define STM32_OTG_FIFO_SIZE   4096
+#  define STM32_OTG_FIFO_SIZE   STM32_OTGHS_FIFO_SIZE
 #else
 #  error Not selected USBDEV peripheral
 #endif
@@ -104,6 +104,51 @@
  * memory provided for the common RxFIFO.  A more knowledge-able
  * configuration would not allocate any TxFIFO space to OUT endpoints.
  */
+
+#if defined(CONFIG_STM32_STM32F10XX) || defined(CONFIG_STM32_STM32F20XX) || \
+    defined(CONFIG_STM32_STM32F4XXX)
+/* 512 bytes RxFIFO and 192 bytes TxFIFO per endpoint (1280 bytes) */
+
+#  ifndef CONFIG_USBDEV_RXFIFO_SIZE
+#    define CONFIG_USBDEV_RXFIFO_SIZE 512
+#  endif
+#  ifndef CONFIG_USBDEV_EP0_TXFIFO_SIZE
+#    define CONFIG_USBDEV_EP0_TXFIFO_SIZE 192
+#  endif
+#  ifndef CONFIG_USBDEV_EP1_TXFIFO_SIZE
+#    define CONFIG_USBDEV_EP1_TXFIFO_SIZE 192
+#  endif
+#  ifndef CONFIG_USBDEV_EP2_TXFIFO_SIZE
+#    define CONFIG_USBDEV_EP2_TXFIFO_SIZE 192
+#  endif
+#  ifndef CONFIG_USBDEV_EP3_TXFIFO_SIZE
+#    define CONFIG_USBDEV_EP3_TXFIFO_SIZE 192
+#  endif
+#elif defined(CONFIG_ARCH_CHIP_STM32L4)
+/* 512 bytes RxFIFO and 128 bytes TxFIFO per endpoint (1280 bytes) */
+
+#  ifndef CONFIG_USBDEV_RXFIFO_SIZE
+#    define CONFIG_USBDEV_RXFIFO_SIZE 512
+#  endif
+#  ifndef CONFIG_USBDEV_EP0_TXFIFO_SIZE
+#    define CONFIG_USBDEV_EP0_TXFIFO_SIZE 128
+#  endif
+#  ifndef CONFIG_USBDEV_EP1_TXFIFO_SIZE
+#    define CONFIG_USBDEV_EP1_TXFIFO_SIZE 128
+#  endif
+#  ifndef CONFIG_USBDEV_EP2_TXFIFO_SIZE
+#    define CONFIG_USBDEV_EP2_TXFIFO_SIZE 128
+#  endif
+#  ifndef CONFIG_USBDEV_EP3_TXFIFO_SIZE
+#    define CONFIG_USBDEV_EP3_TXFIFO_SIZE 128
+#  endif
+#  ifndef CONFIG_USBDEV_EP4_TXFIFO_SIZE
+#    define CONFIG_USBDEV_EP4_TXFIFO_SIZE 128
+#  endif
+#  ifndef CONFIG_USBDEV_EP5_TXFIFO_SIZE
+#    define CONFIG_USBDEV_EP5_TXFIFO_SIZE 128
+#  endif
+#endif
 
 #ifndef CONFIG_USBDEV_RXFIFO_SIZE
 #  define CONFIG_USBDEV_RXFIFO_SIZE (STM32_OTG_FIFO_SIZE - STM32_OTG_FIFO_SIZE/4/2/STM32_NENDPOINTS*4*STM32_NENDPOINTS)
@@ -222,6 +267,21 @@
 #  error "FIFO allocations exceed FIFO memory size"
 #endif
 
+/* RSTDET and LPMINT exist only on the newer cores */
+
+#ifdef STM32_OTG_HAVE_NOVBUSSENS
+#  define OTG_GINT_NEWCORE 0
+#elif defined(CONFIG_ARCH_CHIP_STM32F7) && defined(CONFIG_STM32_OTGHS_USBDEV)
+/* The F7 OTG HS core has DATAFSUSP but no RSTDET and LPMINT */
+
+#  define OTG_GINT_NEWCORE OTG_GINT_DATAFSUSP
+#  undef  OTG_GINT_RESERVED
+#  define OTG_GINT_RESERVED ((1 << 8) | (1 << 9) | (1 << 16) | (1 << 17) | \
+                             (1 << 23) | (1 << 27))
+#else
+#  define OTG_GINT_NEWCORE (OTG_GINT_RSTDET | OTG_GINT_LPMINT)
+#endif
+
 #define OTG_GINT_RC_W1   (OTG_GINT_MMIS     | \
                           OTG_GINT_SOF      | \
                           OTG_GINT_ESUSP    | \
@@ -232,8 +292,7 @@
                           OTG_GINT_EOPF     | \
                           OTG_GINT_IISOIXFR | \
                           OTG_GINT_IISOOXFR | \
-                          OTG_GINT_RSTDET   | \
-                          OTG_GINT_LPMINT   | \
+                          OTG_GINT_NEWCORE  | \
                           OTG_GINT_CIDSCHG  | \
                           OTG_GINT_DISC     | \
                           OTG_GINT_SRQ      | \
@@ -2177,7 +2236,8 @@ static void stm32_usbreset(struct stm32_usbdev_s *priv)
   stm32_setaddress(priv, 0);
   priv->devstate = DEVSTATE_DEFAULT;
 #if defined(CONFIG_STM32_OTGHS_USBDEV) &&     \
-    defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI)
+    (defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI) || \
+     defined(CONFIG_STM32_OTGHS_INTERNAL_ULPI))
   priv->usbdev.speed = USB_SPEED_HIGH;
 #else
   priv->usbdev.speed = USB_SPEED_FULL;
@@ -3399,6 +3459,7 @@ static inline void stm32_rxinterrupt(struct stm32_usbdev_s *priv)
             {
               usbtrace(TRACE_INTDECODE(STM32_TRACEINTID_SETUPDONE), epphy);
 
+#ifndef CONFIG_ARCH_CHIP_STM32L4
               /* Now that the Setup Phase is complete if it was an OUT enable
                * the endpoint
                * (Doing this here prevents the loss of the first FIFO word)
@@ -3412,6 +3473,11 @@ static inline void stm32_rxinterrupt(struct stm32_usbdev_s *priv)
                   regval |= OTG_DOEPCTL0_CNAK;
                   stm32_putreg(regval, STM32_OTG_DOEPCTL(0));
                 }
+#else
+              /* On the L4 this event does not occur on the next SETUP
+               * after a SETUP OUT; the SETUP is handled when received.
+               */
+#endif
             }
             break;
 
@@ -3451,16 +3517,24 @@ static inline void stm32_rxinterrupt(struct stm32_usbdev_s *priv)
               datlen = GETUINT16(priv->ctrlreq.len);
               if (USB_REQ_ISOUT(priv->ctrlreq.type) && datlen > 0)
                 {
+#ifdef CONFIG_ARCH_CHIP_STM32L4
+                  /* Reset the endpoint and stop NAK-ing */
+
+                  stm32_ep0out_ctrlsetup(priv);
+#endif
                   priv->ep0state  = EP0STATE_SETUP_OUT;
                   priv->ep0datlen = 0;
                 }
               else
                 {
                   /* We can process the setup data as soon as SETUP done word
-                   * is popped of the RxFIFO.
+                   * is popped of the RxFIFO (L4: now).
                    */
 
                   priv->ep0state = EP0STATE_SETUP_READY;
+#ifdef CONFIG_ARCH_CHIP_STM32L4
+                  stm32_ep0out_setup(priv);
+#endif
                 }
             }
             break;
@@ -3498,7 +3572,9 @@ static inline void stm32_enuminterrupt(struct stm32_usbdev_s *priv)
 
   regval  = stm32_getreg(STM32_OTG_GUSBCFG);
   regval &= ~OTG_GUSBCFG_TRDT_MASK;
-#ifdef CONFIG_STM32_OTGHS
+#if defined(CONFIG_STM32_COMMON_LEGACY) && defined(CONFIG_STM32_OTGHS_USBDEV)
+  regval |=  OTG_GUSBCFG_TRDT(5);
+#elif defined(CONFIG_STM32_OTGHS) && !defined(CONFIG_STM32_COMMON_LEGACY)
   regval |=  OTG_GUSBCFG_TRDT(9);
 #else
   regval |=  OTG_GUSBCFG_TRDT(6);
@@ -5377,6 +5453,23 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
 #endif
 
 #if defined(CONFIG_STM32_OTGHS_USBDEV) &&       \
+    defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI) &&  \
+    defined(CONFIG_ARCH_CHIP_STM32F7)
+  /* External ULPI PHY: FS transceiver off, ULPI interface, no ULPI VBUS
+   * drive or indicator (as the F7 driver did).
+   */
+
+  regval  = stm32_getreg(STM32_OTG_GCCFG);
+  regval &= ~OTG_GCCFG_PWRDWN;
+  stm32_putreg(regval, STM32_OTG_GCCFG);
+
+  regval  = stm32_getreg(STM32_OTG_GUSBCFG);
+  regval &= ~(OTG_GUSBCFG_TSDPS | OTG_GUSBCFG_ULPIFSL | OTG_GUSBCFG_PHYSEL |
+              OTG_GUSBCFG_ULPIEVBUSD | OTG_GUSBCFG_ULPIEVBUSI);
+  stm32_putreg(regval, STM32_OTG_GUSBCFG);
+#endif
+
+#if defined(CONFIG_STM32_OTGHS_USBDEV) &&       \
     defined(CONFIG_STM32_OTGHS_FS) &&           \
     defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI)
   /* ULPI Full speed mode */
@@ -5384,6 +5477,29 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
   regval = stm32_getreg(STM32_OTG_GUSBCFG);
   regval |= OTG_GUSBCFG_ULPIFSL;
   stm32_putreg(regval, STM32_OTG_GUSBCFG);
+#endif
+
+#if defined(CONFIG_STM32_OTGHS_USBDEV) &&       \
+    defined(CONFIG_STM32_OTGHS_INTERNAL_ULPI)
+  /* Embedded HS PHY (UTMI): FS transceiver off, UTMI interface, no
+   * external VBUS, then start the PHY.
+   */
+
+  regval  = stm32_getreg(STM32_OTG_GCCFG);
+  regval &= ~OTG_GCCFG_PWRDWN;
+  stm32_putreg(regval, STM32_OTG_GCCFG);
+
+  regval  = stm32_getreg(STM32_OTG_GUSBCFG);
+  regval &= ~(OTG_GUSBCFG_TSDPS | OTG_GUSBCFG_ULPIFSL | OTG_GUSBCFG_PHYSEL |
+              OTG_GUSBCFG_ULPIEVBUSD | OTG_GUSBCFG_ULPIEVBUSI |
+              OTG_GUSBCFG_ULPISEL);
+  stm32_putreg(regval, STM32_OTG_GUSBCFG);
+
+  regval  = stm32_getreg(STM32_OTG_GCCFG);
+  regval |= OTG_GCCFG_PHYHSEN;
+  stm32_putreg(regval, STM32_OTG_GCCFG);
+
+  stm32_otg_utmiinit();
 #endif
 
   /* Common USB OTG core initialization */
@@ -5428,7 +5544,17 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
   regval |= OTG_GCCFG_PWRDWN;
 #endif
 
-#ifdef CONFIG_USBDEV_VBUSSENSING
+#ifdef STM32_OTG_HAVE_NOVBUSSENS
+  /* Older cores: VBUS sensing, disabled with NOVBUSSENS */
+
+  regval |= OTG_GCCFG_VBUSASEN | OTG_GCCFG_VBUSBSEN;
+#  ifndef CONFIG_USBDEV_VBUSSENSING
+  regval |= OTG_GCCFG_NOVBUSSENS;
+#  endif
+#  ifdef CONFIG_STM32_OTG_SOFOUTPUT
+  regval |= OTG_GCCFG_SOFOUTEN;
+#  endif
+#elif defined(CONFIG_USBDEV_VBUSSENSING)
   /* Detection Enable when set */
 
   regval |= OTG_GCCFG_VBDEN;
@@ -5438,7 +5564,8 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
   up_mdelay(20);
 
 #if defined(CONFIG_STM32_OTGHS_USBDEV) &&     \
-    defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI)
+    defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI) && \
+    !defined(CONFIG_ARCH_CHIP_STM32F7)
   /* Enable delay to default timing, necessary for some ULPI PHYs such
    * as such as USB334x
    */
@@ -5448,9 +5575,11 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
   stm32_putreg(regval, STM32_OTG_DCFG);
 #endif
 
-  /* When VBUS sensing is not used we need to force the B session valid */
+  /* When VBUS sensing is not used we need to force the B session valid.
+   * The older cores have no override; NOVBUSSENS does it there.
+   */
 
-#ifndef CONFIG_USBDEV_VBUSSENSING
+#if !defined(CONFIG_USBDEV_VBUSSENSING) && !defined(STM32_OTG_HAVE_NOVBUSSENS)
   regval = stm32_getreg(STM32_OTG_GOTGCTL);
   regval |= (OTG_GOTGCTL_BVALOEN | OTG_GOTGCTL_BVALOVAL);
   stm32_putreg(regval, STM32_OTG_GOTGCTL);
@@ -5482,7 +5611,10 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
   regval = stm32_getreg(STM32_OTG_DCFG);
   regval &= ~OTG_DCFG_DSPD_MASK;
 #if defined(CONFIG_STM32_OTGHS_USBDEV) &&     \
-    defined(CONFIG_STM32_OTGHS_FS)
+    defined(CONFIG_STM32_OTGHS_NO_ULPI)
+  regval |= OTG_DCFG_DSPD_FS;
+#elif defined(CONFIG_STM32_OTGHS_USBDEV) &&   \
+      defined(CONFIG_STM32_OTGHS_FS)
   regval |= OTG_DCFG_DSPD_FSHS;
 #elif defined(CONFIG_STM32_OTGHS_USBDEV)
   regval |= OTG_DCFG_DSPD_HS;
@@ -5580,7 +5712,7 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
         {
           /* The endpoint is already enabled */
 
-          regval = OTG_DIEPCTL_EPENA | OTG_DIEPCTL_SNAK;
+          regval = OTG_DIEPCTL_EPDIS | OTG_DIEPCTL_SNAK;
         }
       else
         {
@@ -5601,7 +5733,7 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
         {
           /* The endpoint is already enabled */
 
-          regval = OTG_DOEPCTL_EPENA | OTG_DOEPCTL_SNAK;
+          regval = OTG_DOEPCTL_EPDIS | OTG_DOEPCTL_SNAK;
         }
       else
         {
@@ -5635,9 +5767,15 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
    * some bug / errata in the chip.
    */
 
+#  if defined(CONFIG_STM32_COMMON_LEGACY) || defined(CONFIG_ARCH_CHIP_STM32F7)
+  regval = stm32_getreg(STM32_RCC_AHB1LPENR);
+  regval &= ~RCC_AHB1ENR_OTGHSULPIEN;
+  stm32_putreg(regval, STM32_RCC_AHB1LPENR);
+#  else
   regval = stm32_getreg(STM32_RCC_AHB1ENR);
   regval &= ~RCC_AHB1ENR_OTGHSULPIEN;
   stm32_putreg(regval, STM32_RCC_AHB1ENR);
+#  endif
 #endif
 
   /* Enable the interrupts in the INTMSK */
@@ -5725,8 +5863,12 @@ void arm_usbinitialize(void)
    *    current detection.
    */
 
-#if !(defined(CONFIG_STM32_OTGHS_USBDEV) &&       \
-      defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI))
+#if defined(CONFIG_STM32_OTGHS_USBDEV) &&         \
+    defined(CONFIG_STM32_OTGHS_INTERNAL_ULPI)
+  /* The embedded HS PHY has dedicated pins */
+
+#elif !(defined(CONFIG_STM32_OTGHS_USBDEV) &&     \
+        defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI))
   /* Configure OTG alternate function pins */
 
   stm32_configgpio(GPIO_OTG_DM);
@@ -5931,7 +6073,8 @@ int usbdev_register(struct usbdevclass_driver_s *driver)
 
       stm32_pullup(&priv->usbdev, true);
 
-#if defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI)
+#if defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI) || \
+    defined(CONFIG_STM32_OTGHS_INTERNAL_ULPI)
       priv->usbdev.speed = USB_SPEED_HIGH;
 #else
       priv->usbdev.speed = USB_SPEED_FULL;
