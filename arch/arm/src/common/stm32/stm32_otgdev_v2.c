@@ -689,7 +689,7 @@ static void        stm32_ep_freereq(struct usbdev_ep_s *ep,
 
 #ifdef CONFIG_USBDEV_DMA
 static void       *stm32_ep_allocbuffer(struct usbdev_ep_s *ep,
-                     unsigned bytes);
+                     uint16_t bytes);
 static void        stm32_ep_freebuffer(struct usbdev_ep_s *ep,
                      void *buf);
 #endif
@@ -1052,9 +1052,19 @@ static void stm32_ep0in_activate(void)
   /* Set the max packet size  of the IN EP. */
 
   regval  = stm32_getreg(STM32_OTG_DIEPCTL(0));
-  regval &= ~OTG_DIEPCTL_MPSIZ_MASK;
+  regval &= ~OTG_DIEPCTL0_MPSIZ_MASK;
 
-  regval |= (CONFIG_USBDEV_EP0_MAXSIZE & OTG_DIEPCTL_MPSIZ_MASK);
+#if CONFIG_USBDEV_EP0_MAXSIZE == 8
+  regval |= OTG_DIEPCTL0_MPSIZ_8;
+#elif CONFIG_USBDEV_EP0_MAXSIZE == 16
+  regval |= OTG_DIEPCTL0_MPSIZ_16;
+#elif CONFIG_USBDEV_EP0_MAXSIZE == 32
+  regval |= OTG_DIEPCTL0_MPSIZ_32;
+#elif CONFIG_USBDEV_EP0_MAXSIZE == 64
+  regval |= OTG_DIEPCTL0_MPSIZ_64;
+#else
+#  error "Unsupported value of CONFIG_USBDEV_EP0_MAXSIZE"
+#endif
 
   stm32_putreg(regval, STM32_OTG_DIEPCTL(0));
 
@@ -1631,23 +1641,47 @@ static inline void stm32_ep0out_receive(struct stm32_ep_s *privep,
 
   if (priv->ep0state == EP0STATE_SETUP_OUT)
     {
-      /* Read the data into our special buffer for SETUP data */
+      /* The data phase may span several packets.  Collect it in the SETUP
+       * data buffer, discarding what does not fit.
+       */
 
-      int readlen = MIN(CONFIG_USBDEV_SETUP_MAXDATASIZE, bcnt);
+      if (priv->ep0datlen < CONFIG_USBDEV_SETUP_MAXDATASIZE)
+        {
+          int bufspace = CONFIG_USBDEV_SETUP_MAXDATASIZE - priv->ep0datlen;
+          int readlen  = MIN(bufspace, bcnt);
 
-      stm32_rxfifo_read(privep, priv->ep0data, readlen);
+          stm32_rxfifo_read(privep, &priv->ep0data[priv->ep0datlen],
+                            readlen);
+          priv->ep0datlen += readlen;
+          bcnt            -= readlen;
+        }
 
-      /* Do we have to discard any excess bytes? */
+      if (bcnt > 0)
+        {
+          stm32_rxfifo_discard(privep, bcnt);
+          priv->ep0datlen += bcnt;
+        }
 
-      stm32_rxfifo_discard(privep,  bcnt - readlen);
+      if (priv->ep0datlen >= GETUINT16(priv->ctrlreq.len))
+        {
+          /* Now we can process the setup command */
 
-      /* Now we can process the setup command */
+          privep->active  = false;
+          priv->ep0state  = EP0STATE_SETUP_READY;
+          priv->ep0datlen = MIN(CONFIG_USBDEV_SETUP_MAXDATASIZE,
+                                priv->ep0datlen);
 
-      privep->active  = false;
-      priv->ep0state  = EP0STATE_SETUP_READY;
-      priv->ep0datlen = readlen;
+          stm32_ep0out_setup(priv);
+        }
+      else
+        {
+          /* More data to come, clear NAKSTS */
 
-      stm32_ep0out_setup(priv);
+          uint32_t regval = stm32_getreg(STM32_OTG_DOEPCTL(0));
+
+          regval |= OTG_DOEPCTL0_CNAK;
+          stm32_putreg(regval, STM32_OTG_DOEPCTL(0));
+        }
     }
   else
     {
@@ -2469,7 +2503,9 @@ void stm32_ep0out_stdrequest(struct stm32_usbdev_s *priv,
         {
           usbtrace(TRACE_INTDECODE(STM32_TRACEINTID_GETSETDESC), 0);
           if ((ctrlreq->type & USB_REQ_RECIPIENT_MASK) ==
-               USB_REQ_RECIPIENT_DEVICE)
+               USB_REQ_RECIPIENT_DEVICE ||
+              (ctrlreq->type & USB_REQ_RECIPIENT_MASK) ==
+               USB_REQ_RECIPIENT_INTERFACE)
             {
               stm32_req_dispatch(priv, &priv->ctrlreq);
             }
@@ -3415,7 +3451,8 @@ static inline void stm32_rxinterrupt(struct stm32_usbdev_s *priv)
               datlen = GETUINT16(priv->ctrlreq.len);
               if (USB_REQ_ISOUT(priv->ctrlreq.type) && datlen > 0)
                 {
-                  priv->ep0state = EP0STATE_SETUP_OUT;
+                  priv->ep0state  = EP0STATE_SETUP_OUT;
+                  priv->ep0datlen = 0;
                 }
               else
                 {
@@ -4043,14 +4080,38 @@ static int stm32_epin_configure(struct stm32_ep_s *privep,
 
   usbtrace(TRACE_EPCONFIGURE, privep->epphy);
 
-  /* The packet size is in bytes for all EP */
+  /* For EP0, the packet size is encoded */
 
   if (privep->epphy == EP0)
     {
       DEBUGASSERT(eptype == USB_EP_ATTR_XFER_CONTROL);
 
-      mpsiz = (maxpacket << OTG_DIEPCTL_MPSIZ_SHIFT);
+      switch (maxpacket)
+        {
+          case 8:
+            mpsiz = OTG_DIEPCTL0_MPSIZ_8;
+            break;
+
+          case 16:
+            mpsiz = OTG_DIEPCTL0_MPSIZ_16;
+            break;
+
+          case 32:
+            mpsiz = OTG_DIEPCTL0_MPSIZ_32;
+            break;
+
+          case 64:
+            mpsiz = OTG_DIEPCTL0_MPSIZ_64;
+            break;
+
+          default:
+            uerr("ERROR: Unsupported maxpacket: %d\n", maxpacket);
+            return -EINVAL;
+        }
     }
+
+  /* For other endpoints, the packet size is in bytes */
+
   else
     {
       mpsiz = (maxpacket << OTG_DIEPCTL_MPSIZ_SHIFT);
@@ -4435,7 +4496,7 @@ static void stm32_ep_freereq(struct usbdev_ep_s *ep,
  ****************************************************************************/
 
 #ifdef CONFIG_USBDEV_DMA
-static void *stm32_ep_allocbuffer(struct usbdev_ep_s *ep, unsigned bytes)
+static void *stm32_ep_allocbuffer(struct usbdev_ep_s *ep, uint16_t bytes)
 {
   usbtrace(TRACE_EPALLOCBUFFER, ((struct stm32_ep_s *)ep)->epphy);
 
