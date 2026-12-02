@@ -429,7 +429,11 @@ if(CONFIG_SENSORS)
     endif()
 
     if(CONFIG_SENSORS_MAX31855)
-      list(APPEND SRCS max31855.c)
+      if(CONFIG_SENSORS_MAX31855_UORB)
+        list(APPEND SRCS max31855_uorb.c)
+      else()
+        list(APPEND SRCS max31855.c)
+      endif()
     endif()
 
     if(CONFIG_SENSORS_MAX6675)

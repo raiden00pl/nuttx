@@ -30,6 +30,8 @@
 #include <nuttx/config.h>
 #include <nuttx/irq.h>
 
+#include <stdint.h>
+
 #if defined(CONFIG_SENSORS_MAX31855)
 
 /****************************************************************************
@@ -75,6 +77,24 @@ extern "C"
 int max31855_register(FAR const char *devpath,
                       FAR struct spi_dev_s *spi,
                       uint16_t devid);
+
+/****************************************************************************
+ * Name: max31855_register_uorb
+ *
+ * Description:
+ *   Register the thermocouple as the uORB topic /dev/uorb/sensor_temp<devno>
+ *   and the cold junction as /dev/uorb/sensor_ambient_temp<devno>.
+ *
+ * Input Parameters:
+ *   devno - The topic number and the SPIDEV_TEMPERATURE() chip select
+ *   spi   - The SPI bus
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int max31855_register_uorb(int devno, FAR struct spi_dev_s *spi);
 
 #ifdef __cplusplus
 }

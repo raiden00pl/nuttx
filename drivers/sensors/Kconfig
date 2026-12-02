@@ -1922,6 +1922,24 @@ config SENSORS_MAX31855
 	---help---
 		Enables support for the MAX31855 driver
 
+config SENSORS_MAX31855_UORB
+	bool "MAX31855 UORB Interface"
+	default n
+	depends on SENSORS_MAX31855 && UORB
+	---help---
+		Build the sensor framework version of this driver rather than
+		the character device one.  The thermocouples appear as uORB
+		temperature topics and the cold junction as an ambient
+		temperature topic.  A board choosing this must call
+		max31855_register_uorb() rather than max31855_register().
+
+config MAX31855_THREAD_STACKSIZE
+	int "MAX31855 stack size"
+	default 1024
+	depends on SENSORS_MAX31855_UORB
+	---help---
+		Stack size of the thread polling the MAX31855 for measurements
+
 config SENSORS_MAX31865
 	bool "Maxim MAX31865 Driver"
 	default n
