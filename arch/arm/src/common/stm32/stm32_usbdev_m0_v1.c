@@ -87,10 +87,10 @@
 
 /* Endpoint identifiers. The STM32 supports up to 16 mono-directional or 8
  * bidirectional endpoints.  However, when you take into account PMA buffer
- * usage (see below) and the fact that EP0 is bidirectional, then there is
- * a functional limitation of EP0 + 5 mono-directional endpoints = 6.  We'll
- * define STM32_NENDPOINTS to be 8, however, because that is how many
- * endpoint register sets there are.
+ * usage (see below) and the fact that EP0 is bidirectional, then a 512-byte
+ * PMA limits this to EP0 + 5 mono-directional endpoints.  We'll define
+ * STM32_NENDPOINTS to be 8, however, because that is how many endpoint
+ * register sets there are.
  */
 
 #define EP0                   (0)
@@ -113,20 +113,26 @@
 
 #define STM32_EP0MAXPACKET    STM32_MAXPACKET_SIZE
 
+/* Size of the packet memory in PMA address units.  512 bytes is the
+ * smallest PMA of all parts and the default for chips that do not give it.
+ */
+
+#ifndef STM32_USBRAM_SIZE
+#  define STM32_USBRAM_SIZE   512
+#endif
+
 /* Buffer descriptor table.  We assume that USB has exclusive use of CAN/USB
- * memory.  The buffer table is positioned at the beginning of the 512-byte
- * CAN/USB memory.
- * We will use the first STM32_NENDPOINTS*4 words for the buffer table.
- * That is exactly 64 bytes, leaving 7*64 bytes for endpoint buffers.
+ * memory.  The buffer table is positioned at the beginning of the packet
+ * memory and uses STM32_NENDPOINTS*8 = 64 bytes.
  */
 
 #define STM32_BTABLE_ADDRESS  (0x00)   /* Start at the beginning of USB/CAN RAM */
 #define STM32_DESC_SIZE       (8)      /* Each descriptor is 4*2=8 bytes in size */
 #define STM32_BTABLE_SIZE     (STM32_NENDPOINTS*STM32_DESC_SIZE)
 
-/* Buffer layout.  Assume that all buffers are 64-bytes (maxpacketsize), then
- * we have space for only 7 buffers; endpoint 0 will require two buffers,
- * leaving 5 for other endpoints.
+/* Buffer layout.  All buffers are 64-bytes (maxpacketsize).  Endpoint 0
+ * uses two buffers and every other endpoint one, so more than
+ * STM32_NENDPOINTS + 1 buffers are never used.
  */
 
 #define STM32_BUFFER_START    STM32_BTABLE_SIZE
@@ -134,9 +140,11 @@
 #define STM32_EP0_TXADDR      (STM32_EP0_RXADDR+STM32_EP0MAXPACKET)
 
 #define STM32_BUFFER_EP0      0x03
-#define STM32_NBUFFERS        7
+#define STM32_NBUFFERS        MIN(STM32_NENDPOINTS + 1, \
+                                  (STM32_USBRAM_SIZE - STM32_BUFFER_START) >> \
+                                  STM32_MAXPACKET_SHIFT)
 #define STM32_BUFFER_BIT(bn)  (1 << (bn))
-#define STM32_BUFFER_ALLSET   0x7f
+#define STM32_BUFFER_ALLSET   ((1 << STM32_NBUFFERS) - 1)
 #define STM32_BUFNO2BUF(bn)   (STM32_BUFFER_START+((bn)<<STM32_MAXPACKET_SHIFT))
 
 /* USB-related masks */
@@ -145,8 +153,15 @@
 
 /* Endpoint register masks (handling toggle fields) */
 
-#define EPR_NOTOG_MASK        (USB_EPR_CTR_RX  | USB_EPR_SETUP  | USB_EPR_EPTYPE_MASK |\
-                               USB_EPR_EP_KIND | USB_EPR_CTR_TX | USB_EPR_EA_MASK)
+#define EPR_NOTOG_MASK        (USB_EPR_SETUP  | USB_EPR_EPTYPE_MASK |\
+                               USB_EPR_EP_KIND | USB_EPR_EA_MASK)
+
+/* CTR_RX and CTR_TX are cleared by writing 0 and left alone by writing 1.
+ * Every read-modify-write writes them as 1, otherwise a transfer that
+ * completes between the read and the write loses its interrupt.
+ */
+
+#define EPR_CTR_MASK          (USB_EPR_CTR_RX | USB_EPR_CTR_TX)
 #define EPR_TXDTOG_MASK       (USB_EPR_STATTX_MASK | EPR_NOTOG_MASK)
 #define EPR_RXDTOG_MASK       (USB_EPR_STATRX_MASK | EPR_NOTOG_MASK)
 
@@ -292,6 +307,7 @@ struct stm32_ep_s
   uint8_t                halted:1;      /* true: Endpoint feature halted */
   uint8_t                txbusy:1;      /* true: TX endpoint FIFO full */
   uint8_t                txnullpkt:1;   /* Null packet needed at end of transfer */
+  uint8_t                rxpending:1;   /* 1: OUT data in PMA, but no read requests */
 };
 
 struct stm32_usbdev_s
@@ -312,10 +328,10 @@ struct stm32_usbdev_s
   uint8_t                ep0state;      /* State of EP0 (see enum stm32_ep0state_e) */
   uint8_t                rsmstate;      /* Resume state (see enum stm32_rsmstate_e) */
   uint8_t                nesofs;        /* ESOF counter (for resume support) */
-  uint8_t                rxpending:1;   /* 1: OUT data in PMA, but no read requests */
   uint8_t                selfpowered:1; /* 1: Device is self powered */
+  uint8_t                wakeup:1;      /* 1: Remote wakeup enabled by host */
   uint8_t                epavail;       /* Bitset of available endpoints */
-  uint8_t                bufavail;      /* Bitset of available buffers */
+  uint16_t               bufavail;      /* Bitset of available buffers */
   uint16_t               rxstatus;      /* Saved during interrupt processing */
   uint16_t               txstatus;      /* "   " "    " "       " "        " */
   uint16_t               imask;         /* Current interrupt mask */
@@ -918,7 +934,7 @@ static inline void stm32_setepaddress(uint8_t epno, uint16_t addr)
   uint16_t regval;
 
   regval  = stm32_getreg(epaddr);
-  regval &= EPR_NOTOG_MASK;
+  regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
   regval &= ~USB_EPR_EA_MASK;
   regval |= (addr << USB_EPR_EA_SHIFT);
   stm32_putreg(regval, epaddr);
@@ -934,7 +950,7 @@ static inline void stm32_seteptype(uint8_t epno, uint16_t type)
   uint16_t regval;
 
   regval  = stm32_getreg(epaddr);
-  regval &= EPR_NOTOG_MASK;
+  regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
   regval &= ~USB_EPR_EPTYPE_MASK;
   regval |= type;
   stm32_putreg(regval, epaddr);
@@ -955,7 +971,7 @@ static inline void stm32_clrstatusout(uint8_t epno)
    */
 
   regval  = stm32_getreg(epaddr);
-  regval &= EPR_NOTOG_MASK;
+  regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
   regval &= ~USB_EPR_EP_KIND;
   stm32_putreg(regval, epaddr);
 }
@@ -972,7 +988,7 @@ static void stm32_clrrxdtog(uint8_t epno)
   regval = stm32_getreg(epaddr);
   if ((regval & USB_EPR_DTOG_RX) != 0)
     {
-      regval &= EPR_NOTOG_MASK;
+      regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
       regval |= USB_EPR_DTOG_RX;
       stm32_putreg(regval, epaddr);
     }
@@ -990,7 +1006,7 @@ static void stm32_clrtxdtog(uint8_t epno)
   regval = stm32_getreg(epaddr);
   if ((regval & USB_EPR_DTOG_TX) != 0)
     {
-      regval &= EPR_NOTOG_MASK;
+      regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
       regval |= USB_EPR_DTOG_TX;
       stm32_putreg(regval, epaddr);
     }
@@ -1006,7 +1022,7 @@ static void stm32_clrepctrrx(uint8_t epno)
   uint16_t regval;
 
   regval  = stm32_getreg(epaddr);
-  regval &= EPR_NOTOG_MASK;
+  regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
   regval &= ~USB_EPR_CTR_RX;
   stm32_putreg(regval, epaddr);
 }
@@ -1021,7 +1037,7 @@ static void stm32_clrepctrtx(uint8_t epno)
   uint16_t regval;
 
   regval  = stm32_getreg(epaddr);
-  regval &= EPR_NOTOG_MASK;
+  regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
   regval &= ~USB_EPR_CTR_TX;
   stm32_putreg(regval, epaddr);
 }
@@ -1066,7 +1082,7 @@ static void stm32_seteptxstatus(uint8_t epno, uint16_t state)
    */
 
   regval ^= state;
-  regval &= EPR_TXDTOG_MASK;
+  regval  = (regval & EPR_TXDTOG_MASK) | EPR_CTR_MASK;
   stm32_putreg(regval, epaddr);
 }
 
@@ -1091,7 +1107,7 @@ static void stm32_seteprxstatus(uint8_t epno, uint16_t state)
    */
 
   regval ^= state;
-  regval &= EPR_RXDTOG_MASK;
+  regval  = (regval & EPR_RXDTOG_MASK) | EPR_CTR_MASK;
   stm32_putreg(regval, epaddr);
 }
 
@@ -1154,24 +1170,21 @@ static void stm32_copytopma(const uint8_t *buffer,
       *dest = value;
     }
 #else
-  uint16_t *dest;
-  uint16_t  ms;
-  uint16_t  ls;
-  int     nwords = (nbytes + 1) >> 1;
-  int     i;
+  volatile uint16_t *dest;
 
   /* Copy loop.  Source=user buffer, Dest=packet memory */
 
   dest = (uint16_t *)(STM32_USBRAM_BASE + (uint32_t)pma);
-  for (i = nwords; i != 0; i--)
+  while (nbytes >= 2)
     {
-      /* Read two bytes and pack into on 16-bit word */
+      *dest++ = (uint16_t)buffer[0] | ((uint16_t)buffer[1] << 8);
+      buffer += 2;
+      nbytes -= 2;
+    }
 
-      ls = (uint16_t)(*buffer++);
-      ms = (uint16_t)(*buffer++);
-      *dest = ms << 8 | ls;
-
-      dest++;
+  if (nbytes > 0)
+    {
+      *dest = buffer[0];
     }
 #endif
 }
@@ -1202,24 +1215,23 @@ stm32_copyfrompma(uint8_t *buffer, uint16_t pma, uint16_t nbytes)
       nbytes -= count;
     }
 #else
-  uint16_t *src;
-  int     nwords = (nbytes + 1) >> 1;
-  int     i;
+  volatile uint16_t *src;
+  uint16_t value;
 
   /* Copy loop.  Source=packet memory, Dest=user buffer */
 
   src = (uint16_t *)(STM32_USBRAM_BASE + (uint32_t)pma);
-  for (i = nwords; i != 0; i--)
+  while (nbytes >= 2)
     {
-      /* Copy 16-bits from packet memory to user buffer. */
+      value     = *src++;
+      *buffer++ = (uint8_t)value;
+      *buffer++ = (uint8_t)(value >> 8);
+      nbytes   -= 2;
+    }
 
-      *(uint16_t *)buffer = *src++;
-
-      /* Source address increments by 1*sizeof(uint16_t) = 2; Dest address
-       * increments by 2*sizeof(uint8_t) = 2.
-       */
-
-      buffer += 2;
+  if (nbytes > 0)
+    {
+      *buffer = (uint8_t)*src;
     }
 #endif
 }
@@ -1587,7 +1599,7 @@ static int stm32_rdrequest(struct stm32_usbdev_s *priv,
   /* Get the number of bytes to read from packet memory */
 
   pmalen  = stm32_geteprxcount(epno);
-  readlen = MIN(privreq->req.len, pmalen);
+  readlen = MIN(privreq->req.len - privreq->req.xfrd, pmalen);
 
   /* Receive the next packet */
 
@@ -1707,8 +1719,8 @@ static void stm32_epdone(struct stm32_usbdev_s *priv, uint8_t epno)
            * the transaction until it succeeds."
            */
 
-          priv->rxstatus  = USB_EPR_STATRX_NAK;
-          priv->rxpending = true;
+          priv->rxstatus    = USB_EPR_STATRX_NAK;
+          privep->rxpending = true;
         }
 
       /* Clear the interrupt status and set the new RX status */
@@ -1939,12 +1951,15 @@ static void stm32_ep0setup(struct stm32_usbdev_s *priv)
                           usbtrace(TRACE_INTDECODE(
                                    STM32_TRACEINTID_DEVGETSTATUS), 0);
 
-                          /* Features:  Remote Wakeup=YES; selfpowered=? */
+                          /* Features:  selfpowered and remote wakeup
+                           * enabled by the host
+                           */
 
                           response.w      = 0;
                           response.b[LSB] = (priv->selfpowered <<
                                              USB_FEATURE_SELFPOWERED) |
-                                            (1 << USB_FEATURE_REMOTEWAKEUP);
+                                            (priv->wakeup <<
+                                             USB_FEATURE_REMOTEWAKEUP);
                           nbytes          = 2; /* Response size: 2 bytes */
                         }
                       else
@@ -1987,8 +2002,14 @@ static void stm32_ep0setup(struct stm32_usbdev_s *priv)
 
           usbtrace(TRACE_INTDECODE(STM32_TRACEINTID_CLEARFEATURE),
                    priv->ctrl.type);
-          if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) !=
-               USB_REQ_RECIPIENT_ENDPOINT)
+          if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
+               USB_REQ_RECIPIENT_DEVICE &&
+              value.w == USB_FEATURE_REMOTEWAKEUP && len.w == 0)
+            {
+              priv->wakeup = 0;
+            }
+          else if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) !=
+                    USB_REQ_RECIPIENT_ENDPOINT)
             {
               /* Let the class implementation handle all recipients
                * (except for the endpoint recipient)
@@ -2036,6 +2057,12 @@ static void stm32_ep0setup(struct stm32_usbdev_s *priv)
               /* Special case recipient=device test mode */
 
               uinfo("test mode: %d\n", index.w);
+            }
+          else if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
+                    USB_REQ_RECIPIENT_DEVICE &&
+                   value.w == USB_FEATURE_REMOTEWAKEUP && len.w == 0)
+            {
+              priv->wakeup = 1;
             }
           else if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) !=
                     USB_REQ_RECIPIENT_ENDPOINT)
@@ -2111,7 +2138,9 @@ static void stm32_ep0setup(struct stm32_usbdev_s *priv)
           usbtrace(TRACE_INTDECODE(STM32_TRACEINTID_GETSETDESC),
                    priv->ctrl.type);
           if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
-               USB_REQ_RECIPIENT_DEVICE)
+               USB_REQ_RECIPIENT_DEVICE ||
+              (priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
+               USB_REQ_RECIPIENT_INTERFACE)
             {
               /* The request seems valid...
                * let the class implementation handle it
@@ -2333,11 +2362,16 @@ static void stm32_ep0out(struct stm32_usbdev_s *priv)
                                           * last set up command with the OUT
                                           * data
                                           */
-        priv->ep0state = EP0STATE_IDLE;  /* There is no notion of receiving OUT
-                                          * data greater then the length of
-                                          * CONFIG_USBDEV_SETUP_MAXDATASIZE
-                                          * so we are done
-                                          */
+
+        /* There is no notion of receiving OUT data greater then the length
+         * of CONFIG_USBDEV_SETUP_MAXDATASIZE so we are done, unless the
+         * request was rejected and EP0 must stall.
+         */
+
+        if (priv->ep0state != EP0STATE_STALLED)
+          {
+            priv->ep0state = EP0STATE_IDLE;
+          }
         break;
 
       default:
@@ -2894,7 +2928,7 @@ static int stm32_epallocpma(struct stm32_usbdev_s *priv)
     {
       /* Check if this buffer is available */
 
-      uint8_t bit = STM32_BUFFER_BIT(bufndx);
+      uint16_t bit = STM32_BUFFER_BIT(bufndx);
 
       if ((priv->bufavail & bit) != 0)
         {
@@ -2922,7 +2956,7 @@ stm32_epfreepma(struct stm32_usbdev_s *priv, struct stm32_ep_s *privep)
 {
   irqstate_t flags = enter_critical_section();
 
-  priv->epavail   |= STM32_ENDP_BIT(privep->bufno);
+  priv->bufavail  |= STM32_BUFFER_BIT(privep->bufno);
   leave_critical_section(flags);
 }
 
@@ -3217,7 +3251,7 @@ static int stm32_epsubmit(struct usbdev_ep_s *ep,
        * request?
        */
 
-      if (priv->rxpending)
+      if (privep->rxpending)
         {
           /* Set STAT_RX bits to '11' in the USB_EPnR, enabling further
            * transactions. "While the STAT_RX bits are equal to '10'
@@ -3231,7 +3265,7 @@ static int stm32_epsubmit(struct usbdev_ep_s *ep,
 
           /* Data is no longer pending */
 
-          priv->rxpending = false;
+          privep->rxpending = false;
         }
     }
 
@@ -3328,6 +3362,22 @@ static int stm32_epstall(struct usbdev_ep_s *ep, bool resume)
 
       usbtrace(TRACE_EPRESUME, epno);
       privep->stalled = false;
+
+      /* CLEAR_FEATURE(ENDPOINT_HALT) resets the data toggle even when the
+       * endpoint is not halted (USB 2.0, 9.4.5).
+       */
+
+      if (epno != EP0)
+        {
+          if (USB_ISEPIN(ep->eplog))
+            {
+              stm32_clrtxdtog(epno);
+            }
+          else
+            {
+              stm32_clrrxdtog(epno);
+            }
+        }
 
       if (USB_ISEPIN(ep->eplog))
         {
@@ -3632,7 +3682,7 @@ static void stm32_reset(struct stm32_usbdev_s *priv)
 
   priv->ep0state  = EP0STATE_IDLE;
   priv->rsmstate  = RSMSTATE_IDLE;
-  priv->rxpending = false;
+  priv->wakeup    = 0;
 
   /* Reset endpoints */
 
@@ -3656,6 +3706,7 @@ static void stm32_reset(struct stm32_usbdev_s *priv)
       privep->halted    = false;
       privep->txbusy    = false;
       privep->txnullpkt = false;
+      privep->rxpending = false;
     }
 
   /* Re-configure the USB controller in its initial, unconnected state */

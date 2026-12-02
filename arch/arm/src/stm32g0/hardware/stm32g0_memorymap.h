@@ -85,6 +85,7 @@
 #define STM32_LPTIM2_BASE    0x40009400     /* 0x40009400-0x400097ff LPTIM2 */
 #define STM32_USBRAM_BASE    0x40009800     /* 0x40009800-0x40009bff USB RAM1 */
 #define STM32_USBRAM2_BASE   0x40009c00     /* 0x40009c00-0x40009fff USB RAM2 */
+#define STM32_USBRAM_SIZE    2048           /* USB packet memory size */
 #define STM32_UCPD1_BASE     0x4000a000     /* 0x4000a000-0x4000a3ff UCPD1 */
 #define STM32_UCPD2_BASE     0x4000a400     /* 0x4000a400-0x4000a7ff UCPD2 */
 #define STM32_TAMP_BASE      0x4000b000     /* 0x4000b000-0x4000b3ff TAMP */
