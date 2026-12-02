@@ -437,6 +437,7 @@ static void stm32_pma_write(const uint8_t *buffer, uint16_t pmaaddr,
   if (remaining > 0)
     {
       uint32_t val = 0;
+
       for (uint32_t i = 0; i < remaining; i++)
         {
           val |= ((uint32_t)buffer[i] << (8 * i));
@@ -511,6 +512,7 @@ static int stm32_pma_alloc_buffer(struct stm32_usbhost_s *priv)
   for (bufndx = 0; bufndx < STM32_PMA_NBUFFERS; bufndx++)
     {
       uint32_t bit = STM32_PMA_BUFFER_BIT(bufndx);
+
       if ((priv->pma_bufavail & bit) != 0)
         {
           priv->pma_bufavail &= ~bit;  /* Mark allocated */
@@ -575,6 +577,7 @@ static int stm32_chan_alloc(struct stm32_usbhost_s *priv)
       if (!priv->chan[chidx].inuse)
         {
           int bufno = stm32_pma_alloc_buffer(priv);
+
           if (bufno < 0)
             {
               return -ENOMEM;
@@ -821,6 +824,7 @@ static int stm32_chan_wait(struct stm32_usbhost_s *priv,
   int ret;
 
   struct timespec abstime;
+
   clock_gettime(CLOCK_MONOTONIC, &abstime);
   abstime.tv_sec += timeout_ms / 1000;
   abstime.tv_nsec += (timeout_ms % 1000) * 1000000;
@@ -1081,6 +1085,7 @@ static void stm32_transfer_start(struct stm32_usbhost_s *priv,
           /* BL_SIZE = 1, NUM_BLOCK = (len / 32) - 1 */
 
           uint32_t nblocks = ((len + 31) / 32);
+
           bdval |= USB_PMA_RXBD_BLSIZE |
                    ((nblocks - 1) << USB_PMA_RXBD_NUM_BLOCK_SHIFT);
         }
@@ -1089,6 +1094,7 @@ static void stm32_transfer_start(struct stm32_usbhost_s *priv,
           /* BL_SIZE = 0, NUM_BLOCK = len / 2 */
 
           uint32_t nblocks = (len + 1) / 2;
+
           bdval |= (nblocks << USB_PMA_RXBD_NUM_BLOCK_SHIFT);
         }
 
@@ -2431,6 +2437,7 @@ static ssize_t stm32_transfer(struct usbhost_driver_s *drvr,
            */
 
           int zlp_ret = stm32_out_transfer(priv, chidx, NULL, 0);
+
           if (zlp_ret < 0)
             {
               uerr("ERROR: Failed to send ZLP: %d\n", zlp_ret);
