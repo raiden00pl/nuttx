@@ -27,11 +27,15 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* Alther the number of GPIO pins varies from 37 to 87, there are always 6
- * GPIO ports in the STM32 F302/F303 parts.
+/* The F302/F303 parts have GPIO ports A-F; the 144-pin F303xD/xE parts
+ * also have ports G and H.
  */
 
-#define STM32_NGPIO_PORTS          (6)
+#if defined(CONFIG_ARCH_CHIP_STM32F303ZD) || defined(CONFIG_ARCH_CHIP_STM32F303ZE)
+#  define STM32_NGPIO_PORTS        (8)
+#else
+#  define STM32_NGPIO_PORTS        (6)
+#endif
 
 /* Register Offsets *********************************************************/
 

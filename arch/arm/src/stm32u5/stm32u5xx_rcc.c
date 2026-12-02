@@ -202,7 +202,7 @@ static inline void rcc_enableahb2(void)
   regval |= RCC_AHB2ENR1_DCMI_PSSIEN;
 #endif
 
-#ifdef CONFIG_STM32_OTGHS
+#if defined(CONFIG_STM32_OTGFS) || defined(CONFIG_STM32_OTGHS)
   regval |= RCC_AHB2ENR1_OTGEN;
 #endif
 
@@ -838,6 +838,30 @@ void stm32_stdclockconfig(void)
       putreg32(regval, STM32_RCC_CR);
 #  endif
 #endif /* STM32_USE_LSE */
+
+#ifdef CONFIG_STM32_OTGFS
+      /* OTG FS runs from HSI48 through ICLK (ICLKSEL reset value) */
+
+      regval  = getreg32(STM32_RCC_CR);
+      regval |= RCC_CR_HSI48ON;
+      putreg32(regval, STM32_RCC_CR);
+
+      while ((getreg32(STM32_RCC_CR) & RCC_CR_HSI48RDY) == 0)
+        {
+        }
+#endif
+
+#ifdef CONFIG_STM32_OTGHS
+      /* OTG HS PHY runs from HSE (USBPHYCSEL reset value) */
+
+      regval  = getreg32(STM32_RCC_CR);
+      regval |= RCC_CR_HSEON;
+      putreg32(regval, STM32_RCC_CR);
+
+      while ((getreg32(STM32_RCC_CR) & RCC_CR_HSERDY) == 0)
+        {
+        }
+#endif
     }
 }
 #endif

@@ -179,6 +179,14 @@
 #define PWR_VOSR_VOS_RANGE2      (2 << PWR_VOSR_VOS_SHIFT) /* 10: Range 2 */
 #define PWR_VOSR_VOS_RANGE1      (3 << PWR_VOSR_VOS_SHIFT) /* 11: Range 1 (highest frequency) */
 #define PWR_VOSR_BOOSTEN         (1 << 18)                 /* Bit 18: EPOD booster enable */
+#define PWR_VOSR_USBPWREN        (1 << 19)                 /* Bit 19: USB HS PHY power enable (U59x/U5Ax) */
+#define PWR_VOSR_USBBOOSTEN      (1 << 20)                 /* Bit 20: USB HS EPOD booster enable (U59x/U5Ax) */
+#define PWR_VOSR_VDD11USBDIS     (1 << 21)                 /* Bit 21: VDD11USB supply disable (U59x/U5Ax) */
+
+/* PWR Supply voltage monitoring control register */
+
+#define PWR_SVMCR_UVMEN          (1 << 24)                 /* Bit 24: VDDUSB independent USB voltage monitor enable */
+#define PWR_SVMCR_USV            (1 << 28)                 /* Bit 28: VDDUSB independent USB supply valid */
 
 /* PWR Disable backup domain register */
 
@@ -191,6 +199,7 @@
 #define PWR_SVMSR_REGS_SMPS      PWR_SVMSR_REGS            /* 1: SMPS selected */
 #define PWR_SVMSR_PVDO           (1 <<  4)                 /* Bit 4: Programmable voltage detector output */
 #define PWR_SVMSR_ACTVOSRDY      (1 << 15)                 /* Bit 15: Voltage level ready for currently used VOS */
+#define PWR_SVMSR_VDDUSBRDY      (1 << 24)                 /* Bit 24: VDDUSB ready */
 #define PWR_SVMSR_ACTVOS_SHIFT   16
 #define PWR_SVMSR_ACTVOS_MASK    (3 << PWR_SVMSR_ACTVOS_SHIFT) /* Bits 16-17: VOS currently applied to V_CORE */
 #define PWR_SVMSR_ACTVOS_RANGE4  (0 << PWR_SVMSR_ACTVOS_SHIFT) /* 00: Range 4 (lowest power) */

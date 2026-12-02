@@ -182,6 +182,19 @@ void stm32_stdclockconfig(void)
           break;
         }
     }
+
+#ifdef CONFIG_STM32_USB
+  /* USB runs from HSI48 through ICLK (ICLKSEL and USB1SEL reset values) */
+
+  modifyreg32(STM32_RCC_CR, 0, RCC_CR_HSI48ON);
+  for (timeout = CLOCK_READY_TIMEOUT; timeout > 0; timeout--)
+    {
+      if ((getreg32(STM32_RCC_CR) & RCC_CR_HSI48RDY) != 0)
+        {
+          break;
+        }
+    }
+#endif
 }
 #endif
 
@@ -215,12 +228,21 @@ void stm32_rcc_enableperipherals(void)
   modifyreg32(STM32_PWR_SVMCR, 0, PWR_SVMCR_ASV);
 #endif
 
+#ifdef CONFIG_STM32_USB
+  /* The USB transceiver needs VDDUSB to be marked valid */
+
+  modifyreg32(STM32_PWR_SVMCR, 0, PWR_SVMCR_USV);
+#endif
+
   regval = 0;
 #ifdef CONFIG_STM32_USART1
   regval |= RCC_APB2ENR_USART1EN;
 #endif
 #ifdef CONFIG_STM32_SPI1
   regval |= RCC_APB2ENR_SPI1EN;
+#endif
+#ifdef CONFIG_STM32_USB
+  regval |= RCC_APB2ENR_USB1EN;
 #endif
   modifyreg32(STM32_RCC_APB2ENR, 0, regval);
 

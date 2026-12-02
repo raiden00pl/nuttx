@@ -212,12 +212,14 @@
 #define RCC_AHBENR_SRAMEN           (1 << 2)  /* Bit 2: SRAM interface clock enable */
 #define RCC_AHBENR_FLITFEN          (1 << 4)  /* Bit 4: FLITF clock enable */
 #define RCC_AHBENR_CRCEN            (1 << 6)  /* Bit 6: CRC clock enable */
+#define RCC_AHBENR_IOPHEN           (1 << 16) /* Bit 16: I/O port H clock enable (F303xD/xE) */
 #define RCC_AHBENR_IOPAEN           (1 << 17) /* Bit 17: I/O port A clock enable */
 #define RCC_AHBENR_IOPBEN           (1 << 18) /* Bit 17: I/O port B clock enable */
 #define RCC_AHBENR_IOPCEN           (1 << 19) /* Bit 17: I/O port C clock enable */
 #define RCC_AHBENR_IOPDEN           (1 << 20) /* Bit 17: I/O port D clock enable */
 #define RCC_AHBENR_IOPEEN           (1 << 21) /* Bit 17: I/O port E clock enable */
 #define RCC_AHBENR_IOPFEN           (1 << 22) /* Bit 17: I/O port F clock enable */
+#define RCC_AHBENR_IOPGEN           (1 << 23) /* Bit 23: I/O port G clock enable (F303xD/xE) */
 #define RCC_AHBENR_TSCEN            (1 << 24) /* Bit 24: TSCEN: Touch sensing controller clock enable */
 #define RCC_AHBENR_ADC12EN          (1 << 28) /* Bit 28: ADC1 and ADC2 enable */
 #define RCC_AHBENR_ADC34EN          (1 << 29) /* Bit 28: ADC3 and ADC4 enable */

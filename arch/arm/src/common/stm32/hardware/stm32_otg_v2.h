@@ -41,6 +41,18 @@
 #  define STM32_OTGHS_BASE            STM32_USBOTGHS_BASE
 #endif
 
+#if !defined(STM32_OTGFS_BASE) && defined(STM32_OTG_FS_BASE)
+#  define STM32_OTGFS_BASE            STM32_OTG_FS_BASE
+#endif
+
+#if !defined(STM32_IRQ_OTGFS) && defined(STM32_IRQ_OTG_FS)
+#  define STM32_IRQ_OTGFS             STM32_IRQ_OTG_FS
+#endif
+
+#if !defined(STM32_IRQ_OTGHS) && defined(STM32_IRQ_OTG_HS)
+#  define STM32_IRQ_OTGHS             STM32_IRQ_OTG_HS
+#endif
+
 /* General definitions */
 
 #define OTG_EPTYPE_CTRL               (0) /* Control */
@@ -477,6 +489,8 @@
 #define OTG_GCCFG_SDEN                (1 << 20) /* Bit 20: Secondary detection (SD) mode enable */
 #define OTG_GCCFG_VBDEN               (1 << 21) /* Bit 21: USB VBUS detection enable */
 #define OTG_GCCFG_PHYHSEN             (1 << 23) /* Bit 23: Embedded HS PHY enable (F72x/F73x) */
+#define OTG_GCCFG_VBVALOVAL           (1 << 23) /* Bit 23: VBUS valid override value (U5/N6 HS PHY) */
+#define OTG_GCCFG_VBVALEXTOEN         (1 << 24) /* Bit 24: VBUS valid override enable (U5/N6 HS PHY) */
 #define OTG_GCCFG_PULLDOWNEN          (1 << 25) /* Bit 25: Host pull-down enable (embedded HS PHY) */
                                                 /* Bits 22-31: Reserved */
 

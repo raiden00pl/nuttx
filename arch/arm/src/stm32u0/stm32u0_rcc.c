@@ -249,7 +249,7 @@ static inline void rcc_enableapb1(void)
   regval |= RCC_APB1ENR_USBEN;
 #endif
 
-#ifdef CONFIG_STM32_CRS
+#if defined(CONFIG_STM32_CRS) || defined(STM32_USE_HSI48)
   /* CRS clock enable */
 
   regval |= RCC_APB1ENR_CRSEN;
@@ -703,6 +703,14 @@ static inline void rcc_enableperipherals(void)
   rcc_enableahb();
   rcc_enableapb2();
   rcc_enableapb1();
+
+#ifdef STM32_USE_HSI48
+  /* Enable HSI48 and use it as the 48MHz clock (USB, RNG) */
+
+  stm32_enable_hsi48(STM32_HSI48_SYNCSRC);
+  modifyreg32(STM32_RCC_CCIPR, RCC_CCIPR_CLK48SEL_MASK,
+              RCC_CCIPR_CLK48SEL_HSI48);
+#endif
 }
 
 /****************************************************************************

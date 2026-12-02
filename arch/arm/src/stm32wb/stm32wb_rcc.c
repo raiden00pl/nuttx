@@ -490,7 +490,7 @@ static inline void rcc_enableccip(void)
    */
 
   regval &= ~RCC_CCIPR_CLK48SEL_MASK;
-  regval |= RCC_CCIPR_CLK48SEL_HSI48;
+  regval |= STM32_CLK48_SEL;
 #endif
 
 #if defined(CONFIG_STM32_ADC1)

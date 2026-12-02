@@ -86,6 +86,8 @@ config STM32_STM32L562XX
 	bool
 	default n
 	select ARCH_HAVE_FPU
+	select STM32_HAVE_USBFS
+	select STM32_HAVE_IP_USBDEV_M0_V1
 	select STM32_HAVE_LPUART1
 	select STM32_HAVE_USART1
 	select STM32_HAVE_USART2

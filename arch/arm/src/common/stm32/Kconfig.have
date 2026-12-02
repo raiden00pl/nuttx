@@ -1218,9 +1218,6 @@ config STM32_HAVE_COMMON_USBHOST_DEBUG
 	bool
 	default y if STM32_COMMON_LEGACY
 
-config STM32_HAVE_USB
-	bool
-
 # LPTIM capabilities
 
 config STM32_HAVE_IP_LPTIM_V1

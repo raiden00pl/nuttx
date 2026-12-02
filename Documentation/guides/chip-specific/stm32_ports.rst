@@ -353,7 +353,7 @@ SPI           v3            arch/arm/src/common/stm32/stm32_spi_v3.c
 TAMP          to be done    not supported
 TIM           v3            arch/arm/src/common/stm32/stm32_tim.c
 USART/UART    M33M55 v3     arch/arm/src/common/stm32/stm32_serial_m33m55_v3.c
-USB_FS        FS            not supported
+USB           device v2     arch/arm/src/common/stm32/stm32_usbdev_m0_v1.c
 WWDG          v3            arch/arm/src/common/stm32/stm32_wwdg.c
 ============  ============  ==============================================================
 
@@ -821,7 +821,7 @@ SDMMC         to be done    not supported
 SPI           v2            arch/arm/src/common/stm32/stm32_spi_v1v2.c
 TIM           v2            arch/arm/src/common/stm32/stm32_tim.c
 USART/LPUART  M33M55 v3     arch/arm/src/common/stm32/stm32_serial_m33m55_v3.c
-USB           device        not supported                           
+USB           device v1     arch/arm/src/common/stm32/stm32_usbdev_m0_v1.c
 WWDG          v2            arch/arm/src/common/stm32/stm32_wwdg.c
 ============  ============  ========================================
 
@@ -889,7 +889,7 @@ SYSCFG        to be done    not supported
 TIM           v1            arch/arm/src/common/stm32/stm32_tim.c
 TSC           to be done    not supported
 USART/LPUART  v4            arch/arm/src/common/stm32/stm32_serial_m0_v4.c
-USB           device        not supported
+USB           device v2     arch/arm/src/common/stm32/stm32_usbdev_m0_v1.c
 WWDG          v3            arch/arm/src/common/stm32/stm32_wwdg.c
 ============  ============  ======================================================
 
@@ -941,7 +941,7 @@ TAMP          to be done    not supported
 TIM           v3            arch/arm/src/common/stm32/stm32_tim.c
 TSC           to be done    not supported
 USART/UART    M33M55 v3     arch/arm/src/common/stm32/stm32_serial_m33m55_v3.c
-USB_DRD_FS    to be done    not supported
+USB           device v2     arch/arm/src/common/stm32/stm32_usbdev_m0_v1.c
 VREFBUF       to be done    not supported
 WWDG          v3            arch/arm/src/common/stm32/stm32_wwdg.c
 ============  ============  =============================================================
@@ -975,7 +975,7 @@ SPI/I2S       v3            arch/arm/src/common/stm32/stm32_spi_v3.c
 TAMP          to be done    not supported                         
 TIM           v3            arch/arm/src/common/stm32/stm32_tim.c
 USART/LPUART  M33M55 v3     arch/arm/src/common/stm32/stm32_serial_m33m55_v3.c
-USB           device        not supported                         
+USB           OTG FS/HS     arch/arm/src/common/stm32/stm32_otgdev_v2.c
 ============  ============  ===========================================
 
 STM32WB
@@ -1004,7 +1004,7 @@ RTC           to be done    arch/arm/src/stm32wb/stm32wb_rtc.c
 SPI           v2            arch/arm/src/common/stm32/stm32_spi_v1v2.c
 TIM           v2            arch/arm/src/common/stm32/stm32_tim.c
 USART/LPUART  v4            arch/arm/src/stm32wb/stm32wb_serial.c   
-USB           device        not supported                           
+USB           device v1     arch/arm/src/common/stm32/stm32_usbdev_m0_v1.c
 WWDG          v2            arch/arm/src/common/stm32/stm32_wwdg.c
 ============  ============  ========================================
 

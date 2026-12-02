@@ -187,17 +187,21 @@
 #  define PWR_VMCR_ALS_AVD2     (2 << PWR_VMCR_ALS_SHIFT)
 #  define PWR_VMCR_ALS_AVD3     (3 << PWR_VMCR_ALS_SHIFT)
 
-/* USB Supply Control Register */
+/* USB Supply Control Register (not on H50x, no VDDUSB supply) */
 
-#define PWR_USBSCR_USB33DEN     (1 << 24) /* Vddusb voltage level detector enable */
-#define PWR_USBSCR_USB33SV      (1 << 25) /* Independent USB Supply Valid */
+#ifndef CONFIG_STM32_STM32H50XXX
+#  define PWR_USBSCR_USB33DEN   (1 << 24) /* Vddusb voltage level detector enable */
+#  define PWR_USBSCR_USB33SV    (1 << 25) /* Independent USB Supply Valid */
+#endif
 
 /* Voltage Monitor Status Register */
 
 #define PWR_VMSR_AVDO           (1 << 19) /* Analog Voltage Detector Output on Vdda */
 #define PWR_VMSR_VDDIO2RDY      (1 << 20) /* Voltage Detector Output on Vddio2 */
 #define PWR_VMSR_PVDO           (1 << 22) /* Programmable Voltage Detect Output */
-#define PWR_VMSR_USB33RDY       (1 << 24) /* Vddusb Ready */
+#ifndef CONFIG_STM32_STM32H50XXX
+#  define PWR_VMSR_USB33RDY     (1 << 24) /* Vddusb Ready */
+#endif
 
 /* Wake-up Status Clear Register */
 

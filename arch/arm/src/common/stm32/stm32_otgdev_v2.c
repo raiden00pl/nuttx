@@ -66,7 +66,9 @@
 #  define STM32_OTG_BASE        STM32_OTGFS_BASE
 #  define GPIO_OTG_DM           GPIO_OTGFS_DM
 #  define GPIO_OTG_DP           GPIO_OTGFS_DP
-#  define GPIO_OTG_ID           GPIO_OTGFS_ID
+#  ifdef GPIO_OTGFS_ID
+#    define GPIO_OTG_ID         GPIO_OTGFS_ID
+#  endif
 #  define GPIO_OTG_SOF          GPIO_OTGFS_SOF
 #  define STM32_OTG_FIFO_SIZE   STM32_OTGFS_FIFO_SIZE
 #elif defined(CONFIG_STM32_OTGHS_USBDEV)
@@ -74,7 +76,9 @@
 #  define STM32_OTG_BASE        STM32_OTGHS_BASE
 #  define GPIO_OTG_DM           GPIO_OTGHS_DM
 #  define GPIO_OTG_DP           GPIO_OTGHS_DP
-#  define GPIO_OTG_ID           GPIO_OTGHS_ID
+#  ifdef GPIO_OTGHS_ID
+#    define GPIO_OTG_ID         GPIO_OTGHS_ID
+#  endif
 #  define GPIO_OTG_SOF          GPIO_OTGHS_SOF
 #  define STM32_OTG_FIFO_SIZE   STM32_OTGHS_FIFO_SIZE
 #else
@@ -2237,7 +2241,8 @@ static void stm32_usbreset(struct stm32_usbdev_s *priv)
   priv->devstate = DEVSTATE_DEFAULT;
 #if defined(CONFIG_STM32_OTGHS_USBDEV) &&     \
     (defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI) || \
-     defined(CONFIG_STM32_OTGHS_INTERNAL_ULPI))
+     defined(CONFIG_STM32_OTGHS_INTERNAL_ULPI) || \
+     defined(STM32_OTG_EMBEDDED_HSPHY))
   priv->usbdev.speed = USB_SPEED_HIGH;
 #else
   priv->usbdev.speed = USB_SPEED_FULL;
@@ -5502,6 +5507,14 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
   stm32_otg_utmiinit();
 #endif
 
+#if defined(CONFIG_STM32_OTGHS_USBDEV) && defined(STM32_OTG_EMBEDDED_HSPHY)
+  /* Embedded HS PHY: clear TSDPS, as ST LL USB_CoreInit() */
+
+  regval  = stm32_getreg(STM32_OTG_GUSBCFG);
+  regval &= ~OTG_GUSBCFG_TSDPS;
+  stm32_putreg(regval, STM32_OTG_GUSBCFG);
+#endif
+
   /* Common USB OTG core initialization */
 
   /* Wait for AHB master IDLE state */
@@ -5560,6 +5573,17 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
   regval |= OTG_GCCFG_VBDEN;
 #endif
 
+#if defined(CONFIG_STM32_OTGHS_USBDEV) && defined(STM32_OTG_EMBEDDED_HSPHY)
+  /* Embedded HS PHY: no host pull-downs; without VBUS sensing force VBUS
+   * valid in GCCFG (ST LL USB_DevInit())
+   */
+
+  regval &= ~OTG_GCCFG_PULLDOWNEN;
+#  ifndef CONFIG_USBDEV_VBUSSENSING
+  regval |= OTG_GCCFG_VBVALEXTOEN | OTG_GCCFG_VBVALOVAL;
+#  endif
+#endif
+
   stm32_putreg(regval, STM32_OTG_GCCFG);
   up_mdelay(20);
 
@@ -5579,7 +5603,8 @@ static void stm32_hwinitialize(struct stm32_usbdev_s *priv)
    * The older cores have no override; NOVBUSSENS does it there.
    */
 
-#if !defined(CONFIG_USBDEV_VBUSSENSING) && !defined(STM32_OTG_HAVE_NOVBUSSENS)
+#if !defined(CONFIG_USBDEV_VBUSSENSING) && !defined(STM32_OTG_HAVE_NOVBUSSENS) && \
+    !(defined(CONFIG_STM32_OTGHS_USBDEV) && defined(STM32_OTG_EMBEDDED_HSPHY))
   regval = stm32_getreg(STM32_OTG_GOTGCTL);
   regval |= (OTG_GOTGCTL_BVALOEN | OTG_GOTGCTL_BVALOVAL);
   stm32_putreg(regval, STM32_OTG_GOTGCTL);
@@ -5864,7 +5889,8 @@ void arm_usbinitialize(void)
    */
 
 #if defined(CONFIG_STM32_OTGHS_USBDEV) &&         \
-    defined(CONFIG_STM32_OTGHS_INTERNAL_ULPI)
+    (defined(CONFIG_STM32_OTGHS_INTERNAL_ULPI) ||   \
+     defined(STM32_OTG_EMBEDDED_HSPHY))
   /* The embedded HS PHY has dedicated pins */
 
 #elif !(defined(CONFIG_STM32_OTGHS_USBDEV) &&     \
@@ -5875,7 +5901,7 @@ void arm_usbinitialize(void)
   stm32_configgpio(GPIO_OTG_DP);
 
   /* Only needed for OTG */
-#  ifndef CONFIG_OTG_ID_GPIO_DISABLE
+#  if !defined(CONFIG_OTG_ID_GPIO_DISABLE) && defined(GPIO_OTG_ID)
   stm32_configgpio(GPIO_OTG_ID);
 #  endif
 
@@ -6074,7 +6100,8 @@ int usbdev_register(struct usbdevclass_driver_s *driver)
       stm32_pullup(&priv->usbdev, true);
 
 #if defined(CONFIG_STM32_OTGHS_EXTERNAL_ULPI) || \
-    defined(CONFIG_STM32_OTGHS_INTERNAL_ULPI)
+    defined(CONFIG_STM32_OTGHS_INTERNAL_ULPI) || \
+    (defined(CONFIG_STM32_OTGHS_USBDEV) && defined(STM32_OTG_EMBEDDED_HSPHY))
       priv->usbdev.speed = USB_SPEED_HIGH;
 #else
       priv->usbdev.speed = USB_SPEED_FULL;

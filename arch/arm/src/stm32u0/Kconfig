@@ -188,6 +188,8 @@ config STM32_STM32U073
 	bool
 	default n
 	select STM32_STM32U0
+	select STM32_HAVE_USBDEV
+	select STM32_HAVE_IP_USBDEV_M0_V2
 	select STM32_HAVE_DMA2
 	select STM32_HAVE_USART3
 	select STM32_HAVE_USART4
@@ -206,6 +208,8 @@ config STM32_STM32U083
 	bool
 	default n
 	select STM32_STM32U0
+	select STM32_HAVE_USBDEV
+	select STM32_HAVE_IP_USBDEV_M0_V2
 	select STM32_HAVE_DMA2
 	select STM32_HAVE_USART3
 	select STM32_HAVE_USART4

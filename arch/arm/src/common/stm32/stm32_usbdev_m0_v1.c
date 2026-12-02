@@ -59,6 +59,10 @@
 #  include "stm32_syscfg.h"
 #endif
 
+#ifdef CONFIG_ARCH_CHIP_STM32WB
+#  include "stm32wb_pwr.h"
+#endif
+
 #if defined(CONFIG_USBDEV) && \
     (defined(CONFIG_STM32_USB) || defined(CONFIG_STM32_USBFS))
 
@@ -91,8 +95,13 @@
 #elif defined(STM32_IRQ_USBLP)
 #  define STM32_USB_IRQ       STM32_IRQ_USBLP
 #  define STM32_USB_HPIRQ     STM32_IRQ_USBHP
+#elif defined(STM32_IRQ_USB_LP)
+#  define STM32_USB_IRQ       STM32_IRQ_USB_LP
+#  define STM32_USB_HPIRQ     STM32_IRQ_USB_HP
 #elif defined(STM32_IRQ_USB_FS)
 #  define STM32_USB_IRQ       STM32_IRQ_USB_FS
+#elif defined(STM32_IRQ_USB_DRD_FS)
+#  define STM32_USB_IRQ       STM32_IRQ_USB_DRD_FS
 #else
 #  define STM32_USB_IRQ       STM32_IRQ_USB
 #endif
@@ -108,9 +117,15 @@
 #elif defined(RCC_APB1RSTR1_USBFSRST)
 #  define STM32_RCC_USBRSTR   STM32_RCC_APB1RSTR1
 #  define RCC_USBRSTR_USBRST  RCC_APB1RSTR1_USBFSRST
+#elif defined(RCC_APB1RSTR2_USBFSRST)
+#  define STM32_RCC_USBRSTR   STM32_RCC_APB1RSTR2
+#  define RCC_USBRSTR_USBRST  RCC_APB1RSTR2_USBFSRST
 #elif defined(RCC_APB2RSTR_USBRST)
 #  define STM32_RCC_USBRSTR   STM32_RCC_APB2RSTR
 #  define RCC_USBRSTR_USBRST  RCC_APB2RSTR_USBRST
+#elif defined(RCC_APB2RSTR_USB1RST)
+#  define STM32_RCC_USBRSTR   STM32_RCC_APB2RSTR
+#  define RCC_USBRSTR_USBRST  RCC_APB2RSTR_USB1RST
 #else
 #  error "Unknown USB reset bit"
 #endif
@@ -155,6 +170,10 @@
 #define STM32_MAXPACKET_MASK  (STM32_MAXPACKET_SIZE-1)
 
 #define STM32_EP0MAXPACKET    STM32_MAXPACKET_SIZE
+
+/* Bound for the EP0 type write after the controller reset release */
+
+#define STM32_EPR_WRITE_RETRIES 1000
 
 /* Size of the packet memory in PMA address units.  512 bytes is the
  * smallest PMA of all parts and the default for chips that do not give it.
@@ -3800,6 +3819,8 @@ static void stm32_reset(struct stm32_usbdev_s *priv)
 
 static void stm32_hwreset(struct stm32_usbdev_s *priv)
 {
+  int i;
+
   /* Put the USB controller into reset, clear all interrupt enables */
 
   stm32_putreg(USB_CNTR_FRES, STM32_USB_CNTR);
@@ -3815,9 +3836,21 @@ static void stm32_hwreset(struct stm32_usbdev_s *priv)
   stm32_putreg(STM32_BTABLE_ADDRESS & 0xfff8, STM32_USB_BTABLE);
 #endif
 
-  /* Initialize EP0 */
+  /* Initialize EP0.  Right after the reset release the endpoint register
+   * may not take writes yet (seen on C5), so repeat the type write until it
+   * reads back.
+   */
 
-  stm32_seteptype(EP0, USB_EPR_EPTYPE_CONTROL);
+  for (i = 0; i < STM32_EPR_WRITE_RETRIES; i++)
+    {
+      stm32_seteptype(EP0, USB_EPR_EPTYPE_CONTROL);
+      if ((stm32_getreg(STM32_USB_EPR(EP0)) & USB_EPR_EPTYPE_MASK) ==
+          USB_EPR_EPTYPE_CONTROL)
+        {
+          break;
+        }
+    }
+
   stm32_seteptxstatus(EP0, USB_EPR_STATTX_NAK);
   stm32_seteprxaddr(EP0, STM32_EP0_RXADDR);
   stm32_seteprxcount(EP0, STM32_EP0MAXPACKET);
@@ -3848,7 +3881,9 @@ static void stm32_hwsetup(struct stm32_usbdev_s *priv)
 {
   int epno;
 
-#if defined(CONFIG_STM32_STM32G0) || defined(CONFIG_ARCH_CHIP_STM32L4)
+#if defined(CONFIG_STM32_STM32G0) || defined(CONFIG_STM32_STM32U0) || \
+    defined(CONFIG_ARCH_CHIP_STM32L4) || defined(CONFIG_ARCH_CHIP_STM32L5) || \
+    defined(CONFIG_ARCH_CHIP_STM32WB)
   /* Enable the USB transceiver supply (VDDUSB). */
 
   stm32_pwr_enableusv(true);
@@ -3951,7 +3986,9 @@ static void stm32_hwshutdown(struct stm32_usbdev_s *priv)
 
   stm32_putreg(USB_CNTR_FRES | USB_CNTR_PDWN, STM32_USB_CNTR);
 
-#if defined(CONFIG_STM32_STM32G0) || defined(CONFIG_ARCH_CHIP_STM32L4)
+#if defined(CONFIG_STM32_STM32G0) || defined(CONFIG_STM32_STM32U0) || \
+    defined(CONFIG_ARCH_CHIP_STM32L4) || defined(CONFIG_ARCH_CHIP_STM32L5) || \
+    defined(CONFIG_ARCH_CHIP_STM32WB)
   /* Disable the USB transceiver supply (VDDUSB). */
 
   stm32_pwr_enableusv(false);

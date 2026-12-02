@@ -51,6 +51,12 @@ static_assert(CONFIG_BOARD_LOOPSPERMSEC != -1,
 #  error stm32_stdclockconfig() requires HSE and PSI board configuration
 #endif
 
+/* The USB 48 MHz clock is PSIDIV3, PSI / 3 */
+
+#if defined(CONFIG_STM32_USB) && STM32_PSI_FREQUENCY != 144000000ul
+#  error USB needs PSI at 144 MHz for a 48 MHz PSIDIV3 clock
+#endif
+
 #endif
 
 /****************************************************************************
@@ -156,6 +162,22 @@ void stm32_stdclockconfig(void)
 
   modifyreg32(STM32_FLASH_ACR, FLASH_ACR_WRHIGHFREQ_MASK,
               STM32_FLASH_ACR_WRHIGHFREQ);
+
+#ifdef CONFIG_STM32_USB
+  /* USB 48 MHz clock: PSIDIV3 */
+
+  modifyreg32(STM32_RCC_CR1, 0, RCC_CR1_PSIDIV3ON);
+  for (timeout = CLOCK_READY_TIMEOUT; timeout > 0; timeout--)
+    {
+      if ((getreg32(STM32_RCC_CR1) & RCC_CR1_PSIDIV3RDY) != 0)
+        {
+          break;
+        }
+    }
+
+  modifyreg32(STM32_RCC_CCIPR2, RCC_CCIPR2_CK48SEL_MASK,
+              RCC_CCIPR2_CK48SEL_PSIDIV3);
+#endif
 }
 #endif
 
@@ -191,6 +213,9 @@ void stm32_rcc_enableperipherals(void)
 #endif
 #ifdef CONFIG_STM32_SPI1
   regval |= RCC_APB2ENR_SPI1EN;
+#endif
+#ifdef CONFIG_STM32_USB
+  regval |= RCC_APB2ENR_USBEN;
 #endif
   modifyreg32(STM32_RCC_APB2ENR, 0, regval);
 

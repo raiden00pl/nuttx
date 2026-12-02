@@ -231,7 +231,7 @@ void stm32_pwr_setvos(uint16_t vos);
  *
  ****************************************************************************/
 
-#ifdef CONFIG_STM32_STM32G0
+#if defined(CONFIG_STM32_STM32G0) || defined(CONFIG_STM32_STM32U0)
 void stm32_pwr_enableusv(bool enable);
 #endif
 

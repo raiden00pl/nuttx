@@ -2755,6 +2755,7 @@ static int stm32_hw_initialize(struct stm32_usbhost_s *priv)
   uint32_t regval;
   int ret;
 
+#ifdef PWR_USBSCR_USB33DEN
   /* Enable VDDUSB supply - required for USB PHY operation */
 
   putreg32(PWR_USBSCR_USB33DEN, STM32_PWR_USBSCR);
@@ -2768,6 +2769,7 @@ static int stm32_hw_initialize(struct stm32_usbhost_s *priv)
   /* Enable and validate USB supply */
 
   putreg32(PWR_USBSCR_USB33DEN | PWR_USBSCR_USB33SV, STM32_PWR_USBSCR);
+#endif
 
   /* Configure USB GPIO pins (PA11=D-, PA12=D+) */
 

@@ -148,6 +148,9 @@ static inline void rcc_enableahb(void)
 
   regval |= (RCC_AHBENR_IOPAEN | RCC_AHBENR_IOPBEN | RCC_AHBENR_IOPCEN |
              RCC_AHBENR_IOPDEN | RCC_AHBENR_IOPEEN | RCC_AHBENR_IOPFEN);
+#if STM32_NGPIO_PORTS > 6
+  regval |= RCC_AHBENR_IOPGEN | RCC_AHBENR_IOPHEN;
+#endif
 
 #ifdef CONFIG_STM32_DMA1
   /* DMA 1 clock enable */

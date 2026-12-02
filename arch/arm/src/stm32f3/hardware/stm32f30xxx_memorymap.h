@@ -133,6 +133,8 @@
 #define STM32_GPIOD_BASE     0X48000C00     /* 0x48000c00-0x48000fff: GPIO Port D */
 #define STM32_GPIOE_BASE     0x48001000     /* 0x48001000-0x480013ff: GPIO Port E */
 #define STM32_GPIOF_BASE     0x48001400     /* 0x48001400-0x480017ff: GPIO Port F */
+#define STM32_GPIOG_BASE     0x48001800     /* 0x48001800-0x48001bff: GPIO Port G (F303xD/xE) */
+#define STM32_GPIOH_BASE     0x48001c00     /* 0x48001c00-0x48001fff: GPIO Port H (F303xD/xE) */
 
 /* AHB3 Base Addresses ******************************************************/
 

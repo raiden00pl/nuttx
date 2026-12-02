@@ -40,6 +40,14 @@
 #  define STM32_USB_BASE             STM32_USB_FS_BASE
 #endif
 
+#if !defined(STM32_USB_BASE) && defined(STM32_USB1_BASE)
+#  define STM32_USB_BASE             STM32_USB1_BASE
+#endif
+
+#if !defined(STM32_USBRAM_BASE) && defined(STM32_USB1_PMAADDR)
+#  define STM32_USBRAM_BASE          STM32_USB1_PMAADDR
+#endif
+
 #if !defined(STM32_USBRAM_BASE) && defined(STM32_USB_SRAM_BASE)
 #  define STM32_USBRAM_BASE          STM32_USB_SRAM_BASE
 #endif

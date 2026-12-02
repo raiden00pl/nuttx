@@ -54,6 +54,12 @@
 #  endif
 #endif
 
+/* The board selects the HSI48 48MHz clock with STM32_USE_CLK48 */
+
+#if defined(CONFIG_STM32_HAVE_HSI48) && defined(STM32_USE_CLK48)
+#  define STM32_USE_HSI48
+#endif
+
 static_assert(CONFIG_BOARD_LOOPSPERMSEC != -1,
               "Configure BOARD_LOOPSPERMSEC to non-default value.");
 
