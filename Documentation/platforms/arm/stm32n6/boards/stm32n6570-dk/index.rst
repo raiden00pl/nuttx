@@ -323,6 +323,13 @@ the camera view, the IMU, the time-of-flight sensor, the network state and
 snapshots to the microSD card, see `Camera module`_.  Mount the card and
 start it with ``mount -t vfat /dev/mmcsd0 /mnt`` and ``lvglcam &``.
 
+klvglcam
+--------
+
+``lvglcam`` in the protected build, with the PSRAM in the user heap.  The
+images exceed the boot ROM payload, so it runs from SRAM loaded by a
+debugger.
+
 jumbo
 -----
 
