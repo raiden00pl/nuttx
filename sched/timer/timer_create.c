@@ -147,7 +147,7 @@ static bool timer_cpu_getclockid(FAR clockid_t *clockid)
  * Name: timer_create
  *
  * Description:
- *   The  timer_create() function creates per-thread timer using the
+ *   The timer_create() function creates a per-process timer using the
  *   specified clock, clock_id, as the timing base. The timer_create()
  *   function returns, in the location referenced by timerid, a timer ID of
  *   type timer_t used to identify the timer in timer requests. This timer
@@ -221,7 +221,21 @@ int timer_create(clockid_t clockid, FAR struct sigevent *evp,
 
           ret->pt_clock = clockid;
           ret->pt_crefs = 1u;
-          ret->pt_owner = tcb->pid;
+
+          /* The timer belongs to the process: the main thread owns it.
+           * Kernel threads share one group, so a kernel thread owns its
+           * timers.
+           */
+
+          if ((tcb->flags & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_KERNEL)
+            {
+              ret->pt_owner = tcb->pid;
+            }
+          else
+            {
+              ret->pt_owner = tcb->group->tg_pid;
+            }
+
           ret->pt_delay = 0u;
           ret->pt_expected = 0u;
 

@@ -128,7 +128,8 @@ void timer_initialize(void)
  *
  * Description:
  *   This function is called whenever a thread exits.  Any timers owned by
- *   that thread are deleted as though called by timer_delete().
+ *   that thread are deleted as though called by timer_delete().  The main
+ *   thread of a process owns the timers of the process.
  *
  *   It is provided in this file so that it can be weakly defined but also,
  *   like timer_intitialize(), be brought into the link whenever the timer
