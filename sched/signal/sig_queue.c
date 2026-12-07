@@ -74,7 +74,7 @@ static int nxsig_queue_send(int pid, int signo, union sigval value,
       info.si_errno = OK;
       info.si_value = value;
 #ifdef CONFIG_SCHED_HAVE_PARENT
-      info.si_pid = rtcb->pid;
+      info.si_pid = rtcb->group->tg_pid;
       info.si_uid = getuid();
       info.si_status = OK;
 #endif
