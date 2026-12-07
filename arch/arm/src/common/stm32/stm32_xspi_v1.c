@@ -421,8 +421,12 @@ static void xspi_iom_config(struct stm32_xspidev_s *priv,
   enum stm32_xspi_iomport_e port2;
   enum stm32_xspi_cs_e cs1;
   enum stm32_xspi_cs_e cs2;
+#ifdef CONFIG_STM32_XSPI1
   uint32_t xspi1cr;
+#endif
+#ifdef CONFIG_STM32_XSPI2
   uint32_t xspi2cr;
+#endif
   uint32_t reg;
 
   reg = getreg32(STM32_XSPIM_CR);
@@ -482,13 +486,25 @@ static void xspi_iom_config(struct stm32_xspidev_s *priv,
       reg |= XSPIM_CR_CSSEL_OVR_O2;
     }
 
+  /* Only an enabled controller is clocked; touching the other one stalls
+   * the bus.
+   */
+
+#ifdef CONFIG_STM32_XSPI1
   xspi1cr = getreg32(STM32_XSPI1_CR);
-  xspi2cr = getreg32(STM32_XSPI2_CR);
   modifyreg32(STM32_XSPI1_CR, XSPI_CR_EN, 0);
+#endif
+#ifdef CONFIG_STM32_XSPI2
+  xspi2cr = getreg32(STM32_XSPI2_CR);
   modifyreg32(STM32_XSPI2_CR, XSPI_CR_EN, 0);
+#endif
   putreg32(reg, STM32_XSPIM_CR);
+#ifdef CONFIG_STM32_XSPI1
   putreg32(xspi1cr, STM32_XSPI1_CR);
+#endif
+#ifdef CONFIG_STM32_XSPI2
   putreg32(xspi2cr, STM32_XSPI2_CR);
+#endif
 }
 
 /****************************************************************************
