@@ -30,6 +30,7 @@
 #include <nuttx/config.h>
 
 #include <sys/types.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 #include <nuttx/compiler.h>
@@ -69,6 +70,7 @@ struct posix_timer_s
   uint8_t          pt_crefs;       /* Reference count */
   pid_t            pt_owner;       /* Creator of timer */
   int              pt_overrun;     /* Overruns since the last signal */
+  int              pt_lastoverrun; /* Overruns of the signal before that */
   clock_t          pt_delay;       /* If non-zero, used to reset repetitive timers */
   clock_t          pt_expected;    /* Expected absolute time */
   struct wdog_s    pt_wdog;        /* The watchdog that provides the timing */
@@ -108,6 +110,7 @@ void timer_initialize(void);
 void timer_deleteall(pid_t pid);
 int timer_release(FAR struct posix_timer_s *timer);
 FAR struct posix_timer_s *timer_gethandle(timer_t timerid);
+bool timer_sigqueued(FAR struct posix_timer_s *timer);
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
 void timer_cpu_gettime(FAR struct posix_timer_s *timer,

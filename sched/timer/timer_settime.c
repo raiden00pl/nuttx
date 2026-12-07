@@ -176,7 +176,8 @@ static int timer_cpu_settime(FAR struct posix_timer_s *timer, int flags,
  *   still pending or queued for a signal handler, an expiration is only an
  *   overrun.  An expiration whose signal cannot be queued (no free pending
  *   signal in an interrupt handler) is an overrun too.  The overrun count
- *   starts again with each signal that is queued (timer_getoverrun()).
+ *   starts again with each signal that is queued.  The last signal was
+ *   delivered or accepted then: its count is kept for timer_getoverrun().
  *
  * Input Parameters:
  *   timer - A reference to the POSIX timer that just timed out
@@ -191,20 +192,15 @@ static int timer_cpu_settime(FAR struct posix_timer_s *timer, int flags,
 
 static inline void timer_signotify(FAR struct posix_timer_s *timer)
 {
-  pid_t pid = timer->pt_owner;
   int ret;
 
-  if ((timer->pt_event.sigev_notify & SIGEV_THREAD_ID) != 0)
-    {
-      pid = timer->pt_event.sigev_notify_thread_id;
-    }
-
-  if (nxsig_source_queued(pid, timer, timer->pt_event.sigev_signo))
+  if (timer_sigqueued(timer))
     {
       timer_overrun(timer, 1);
       return;
     }
 
+  timer->pt_lastoverrun = timer->pt_overrun;
   timer->pt_overrun = 0;
 #ifdef CONFIG_SIG_EVTHREAD
   ret = nxsig_notification_source(timer->pt_owner, &timer->pt_event,
@@ -366,6 +362,30 @@ static void timer_timeout(wdparm_t itimer)
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: timer_sigqueued
+ *
+ * Description:
+ *   Return true if the last signal of the timer is still pending or queued
+ *   for a signal handler: it is not delivered or accepted yet.
+ *
+ * Assumptions:
+ *   Called in a critical section.
+ *
+ ****************************************************************************/
+
+bool timer_sigqueued(FAR struct posix_timer_s *timer)
+{
+  pid_t pid = timer->pt_owner;
+
+  if ((timer->pt_event.sigev_notify & SIGEV_THREAD_ID) != 0)
+    {
+      pid = timer->pt_event.sigev_notify_thread_id;
+    }
+
+  return nxsig_source_queued(pid, timer, timer->pt_event.sigev_signo);
+}
 
 /****************************************************************************
  * Name: timer_settime
