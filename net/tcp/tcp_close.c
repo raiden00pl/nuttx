@@ -68,6 +68,7 @@ static void tcp_close_work(FAR void *param)
       /* Stop the network monitor for all sockets */
 
       tcp_stop_monitor(conn, TCP_TXCLOSE);
+      tcp_freeing(conn);
       conn_dev_unlock(&conn->sconn, conn->dev);
       tcp_free(conn);
       return;

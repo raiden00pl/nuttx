@@ -56,6 +56,7 @@
 #include <nuttx/clock.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/mm/mempool.h>
+#include <nuttx/semaphore.h>
 #include <nuttx/net/netconfig.h>
 #include <nuttx/net/net.h>
 #include <nuttx/net/netdev.h>
@@ -105,6 +106,15 @@ static dq_queue_t g_active_tcp_connections;
 /* The list id of the connection that entered the list last */
 
 static uint32_t g_tcp_listid;
+
+/* The connections that the close work is about to free
+ * (TCP_CLOSE_FREEING), and the callers of tcp_alloc_conn() that wait for
+ * one of them.  Protected by the connection list lock.
+ */
+
+static unsigned int g_tcp_freeing;
+static unsigned int g_tcp_free_waiters;
+static sem_t g_tcp_free_sem = SEM_INITIALIZER(0);
 
 /****************************************************************************
  * Private Functions
@@ -1013,13 +1023,30 @@ static FAR struct tcp_conn_s *tcp_alloc_conn(uint8_t domain,
    * that is about to be closed anyway.
    */
 
-  while (!conn && tcp_reclaim(dev))
+  while (conn == NULL)
     {
-      /* Now there should be one free connection. If dynamic connections
-       * allocation is disabled, it is guaranteed so. In case that
-       * dynamic connections are used, it may be already in the free
-       * list, or at least there should be enough space in the heap for
-       * a new connection.
+      if (!tcp_reclaim(dev))
+        {
+          /* Nothing was freed.  If the close work is about to free a
+           * connection, wait for it: not with a device lock held, the
+           * close work may need that lock.
+           */
+
+          tcp_conn_list_lock();
+          conn = mempool_allocate(&g_tcp_connections, 0);
+          if (conn != NULL || dev != NULL || g_tcp_freeing == 0)
+            {
+              tcp_conn_list_unlock();
+              break;
+            }
+
+          g_tcp_free_waiters++;
+          tcp_conn_list_unlock();
+          nxsem_wait_uninterruptible(&g_tcp_free_sem);
+        }
+
+      /* Now there should be one free connection, unless another caller
+       * took it.
        */
 
       tcp_conn_list_lock();
@@ -1095,6 +1122,23 @@ FAR struct tcp_conn_s *tcp_alloc(uint8_t domain)
 }
 
 /****************************************************************************
+ * Name: tcp_freeing
+ *
+ * Description:
+ *   Tell tcp_alloc() that the caller frees the connection with tcp_free()
+ *   after it released the locks it holds.
+ *
+ ****************************************************************************/
+
+void tcp_freeing(FAR struct tcp_conn_s *conn)
+{
+  tcp_conn_list_lock();
+  conn->flags |= TCP_CLOSE_FREEING;
+  g_tcp_freeing++;
+  tcp_conn_list_unlock();
+}
+
+/****************************************************************************
  * Name: tcp_free_rx_buffers
  *
  * Description:
@@ -1145,6 +1189,7 @@ void tcp_free(FAR struct tcp_conn_s *conn)
 #ifdef CONFIG_NET_TCPBACKLOG
   FAR struct tcp_backlog_s *blg;
 #endif
+  bool freeing;
 
   DEBUGASSERT(conn->crefs == 0);
 
@@ -1157,6 +1202,8 @@ void tcp_free(FAR struct tcp_conn_s *conn)
 
       return;
     }
+
+  freeing = (conn->flags & TCP_CLOSE_FREEING) != 0;
 
   /* Make sure monitor is stopped. */
 
@@ -1244,6 +1291,21 @@ void tcp_free(FAR struct tcp_conn_s *conn)
   /* Free the connection structure */
 
   mempool_release(&g_tcp_connections, conn);
+
+  /* Wake the callers of tcp_alloc_conn() that wait for the close work */
+
+  if (freeing)
+    {
+      tcp_conn_list_lock();
+      g_tcp_freeing--;
+      while (g_tcp_free_waiters > 0)
+        {
+          g_tcp_free_waiters--;
+          nxsem_post(&g_tcp_free_sem);
+        }
+
+      tcp_conn_list_unlock();
+    }
 }
 
 /****************************************************************************

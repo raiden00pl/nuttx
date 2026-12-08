@@ -152,6 +152,7 @@
 #define TCP_RESET             0x20U /* The peer reset the connection */
 #define TCP_RESETERR          0x40U /* ECONNRESET of it not yet reported */
 #define TCP_SYNFIRST          0x80U /* The first SYN of connect() not sent */
+#define TCP_CLOSE_FREEING    0x100U /* The close work is about to free it */
 
 /* The Max Range count of TCP Selective ACKs */
 
@@ -566,6 +567,22 @@ FAR struct tcp_conn_s *tcp_alloc(uint8_t domain);
  ****************************************************************************/
 
 bool tcp_reclaim(FAR struct net_driver_s *dev);
+
+/****************************************************************************
+ * Name: tcp_freeing
+ *
+ * Description:
+ *   Tell tcp_alloc() that the caller frees the connection with tcp_free()
+ *   after it released the locks it holds: tcp_alloc() waits for the
+ *   connection then, instead of failing.  No socket refers to the
+ *   connection.
+ *
+ * Assumptions:
+ *   The caller holds the lock of the connection.
+ *
+ ****************************************************************************/
+
+void tcp_freeing(FAR struct tcp_conn_s *conn);
 
 /****************************************************************************
  * Name: tcp_free_rx_buffers
