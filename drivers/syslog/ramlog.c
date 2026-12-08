@@ -149,7 +149,6 @@ static const struct file_operations g_ramlogfops =
   ramlog_file_write, /* write */
   NULL,              /* seek */
   ramlog_file_ioctl, /* ioctl */
-  NULL,              /* mmap */
   NULL,              /* truncate */
   ramlog_file_poll   /* poll */
 };
@@ -641,7 +640,7 @@ static int ramlog_file_ioctl(FAR struct file *filep, int cmd,
             *(FAR unsigned int *)arg = priv->rl_bufsize;
           }
         break;
-      case BIOC_FLUSH:
+      case SYSLOGIOC_CLEAR:
         ramlog_bufferflush(priv);
         break;
 

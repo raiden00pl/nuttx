@@ -50,7 +50,7 @@
 #include <arch/board/board.h>
 
 #include "chip.h"
-#include "stm32wl5_gpio.h"
+#include "stm32_gpio.h"
 #include "stm32wl5_uart.h"
 #ifdef SERIAL_HAVE_DMA
 #  include "stm32wl5_dma.h"
@@ -769,7 +769,7 @@ static void stm32wl5serial_setformat(struct uart_dev_s *dev)
   uint32_t brr;
   irqstate_t flags;
 
-  flags = enter_critical_section();
+  flags = spin_lock_irqsave(&priv->lock);
 
   /* Disable UE: the baud rate, parity and word length bits can not be
    * written while UE = 1.
@@ -925,7 +925,7 @@ static void stm32wl5serial_setformat(struct uart_dev_s *dev)
   regval = stm32wl5serial_getreg(priv, STM32_USART_CR1_OFFSET);
   stm32wl5serial_putreg(priv, STM32_USART_CR1_OFFSET, regval | cr1_ue);
 
-  leave_critical_section(flags);
+  spin_unlock_irqrestore(&priv->lock, flags);
 }
 #endif /* CONFIG_SUPPRESS_UART_CONFIG */
 
