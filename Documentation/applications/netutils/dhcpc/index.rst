@@ -118,7 +118,8 @@ The DHCP client behavior can be fine-tuned via Kconfig under
      - Client hostname sent in DHCP option 12 to identify the device on the network.
    * - ``CONFIG_NETUTILS_DHCPC_RECV_TIMEOUT_MS``
      - ``3000``
-     - Socket receive timeout in milliseconds when awaiting server responses.
+     - Time in milliseconds to wait for the first server response. It is
+       doubled after each retransmission.
    * - ``CONFIG_NETUTILS_DHCPC_RETRIES``
      - ``3``
      - Number of transmission attempts for ``DISCOVER`` and ``REQUEST`` before failing.
