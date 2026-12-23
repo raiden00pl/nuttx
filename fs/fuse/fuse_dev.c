@@ -109,7 +109,8 @@ static const struct fuse_transport_ops_s g_fuse_dev_transport =
 {
   fuse_dev_request,  /* request */
   fuse_dev_destroy,  /* destroy */
-  NULL               /* maxbuf */
+  NULL,              /* maxbuf */
+  true               /* bounce */
 };
 
 /****************************************************************************

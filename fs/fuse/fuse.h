@@ -51,7 +51,8 @@ struct fuse_req_s;
  * between the core and a server; completion invokes req->done.
  * The optional maxbuf() reports the largest payload one request can carry
  * at this moment (bouncing transports bounded by their shared memory);
- * NULL means no limit.
+ * NULL means no limit.  In the kernel build the core passes kernel copies
+ * of the buffers to a transport that sets bounce.
  */
 
 struct fuse_transport_ops_s
@@ -60,6 +61,7 @@ struct fuse_transport_ops_s
                          FAR struct fuse_req_s *req);
   CODE void   (*destroy)(FAR struct fuse_conn_s *conn);
   CODE size_t (*maxbuf)(FAR struct fuse_conn_s *conn);
+  bool          bounce; /* The server cannot reach the caller's buffers */
 };
 
 /* A single in-flight FUSE request */

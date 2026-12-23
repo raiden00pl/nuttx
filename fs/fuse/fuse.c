@@ -267,6 +267,10 @@ static int fuse_request_oneway(FAR struct fuse_conn_s *conn,
                                FAR const struct iovec *vin, size_t vin_cnt,
                                FAR const struct iovec *vout, size_t vout_cnt)
 {
+#ifdef CONFIG_BUILD_KERNEL
+  FAR char *kbuf = NULL;
+  struct iovec kiov[2];
+#endif
   bool wait = false;
   sem_t done;
   size_t i;
@@ -303,6 +307,43 @@ static int fuse_request_oneway(FAR struct fuse_conn_s *conn,
 
   if (req->done == NULL)
     {
+#ifdef CONFIG_BUILD_KERNEL
+      /* The buffers may be user memory of this process:  give the server
+       * a kernel copy of the request and of the reply.
+       */
+
+      if (conn->transport->bounce)
+        {
+          FAR char *ptr;
+
+          kiov[0].iov_len = req->hin.len - sizeof(req->hin);
+          kiov[1].iov_len = 0;
+          for (i = 0; i < vout_cnt; i++)
+            {
+              kiov[1].iov_len += vout[i].iov_len;
+            }
+
+          kbuf = fs_heap_malloc(kiov[0].iov_len + kiov[1].iov_len);
+          if (kbuf == NULL && kiov[0].iov_len + kiov[1].iov_len > 0)
+            {
+              return -ENOMEM;
+            }
+
+          for (i = 0, ptr = kbuf; i < vin_cnt; ptr += vin[i++].iov_len)
+            {
+              memcpy(ptr, vin[i].iov_base, vin[i].iov_len);
+            }
+
+          kiov[0].iov_base = kbuf;
+          kiov[1].iov_base = kbuf + kiov[0].iov_len;
+
+          req->vin      = &kiov[0];
+          req->vin_cnt  = 1;
+          req->vout     = &kiov[1];
+          req->vout_cnt = 1;
+        }
+#endif
+
       wait = true;
       nxsem_init(&done, 0, 0);
       req->arg  = &done;
@@ -315,6 +356,25 @@ static int fuse_request_oneway(FAR struct fuse_conn_s *conn,
       nxsem_wait_uninterruptible(&done);
       ret = req->hout.error;
     }
+
+#ifdef CONFIG_BUILD_KERNEL
+  if (kbuf != NULL && ret >= 0 && req->hout.len > sizeof(req->hout))
+    {
+      size_t datalen = req->hout.len - sizeof(req->hout);
+      FAR char *ptr = kiov[1].iov_base;
+
+      for (i = 0; i < vout_cnt && datalen > 0; i++)
+        {
+          size_t chunk = MIN(vout[i].iov_len, datalen);
+
+          memcpy(vout[i].iov_base, ptr, chunk);
+          ptr     += chunk;
+          datalen -= chunk;
+        }
+    }
+
+  fs_heap_free(kbuf);
+#endif
 
   if (wait)
     {
